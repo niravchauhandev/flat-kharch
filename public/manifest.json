@@ -2,7 +2,7 @@
   "name": "Flat-Kharch - Smart Roommate Expense",
   "short_name": "Flat-Kharch",
   "description": "Smart Roommate Expense & Monthly Pool Tracker for Flat Members",
-  "start_url": "/spa",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#020617",
   "theme_color": "#020617",

@@ -1,8 +1,7 @@
 // Flat-Kharch Service Worker
-const CACHE_NAME = 'flat-kharch-v1';
+const CACHE_NAME = 'flat-kharch-v2';
 const STATIC_ASSETS = [
   '/',
-  '/spa',
   '/manifest.json',
   '/pwa-icons/icon-192x192.png',
   '/pwa-icons/icon-512x512.png',
@@ -16,7 +15,7 @@ self.addEventListener('install', (event) => {
       // Use map to safely cache available assets without failing if one asset has an issue
       return Promise.allSettled(
         STATIC_ASSETS.map((asset) => cache.add(asset).catch((err) => console.warn('Cache failed for:', asset, err))
-      );
+        );
     })
   );
   self.skipWaiting();
@@ -64,7 +63,7 @@ self.addEventListener('fetch', (event) => {
             return cachedResponse;
           }
           if (event.request.mode === 'navigate') {
-            return caches.match('/spa');
+            return caches.match('/');
           }
         });
       })

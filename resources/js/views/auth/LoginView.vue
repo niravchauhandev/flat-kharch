@@ -131,7 +131,7 @@ const handleSubmit = async () => {
   loading.value = false;
 
   if (res.success) {
-    router.push('/spa/dashboard');
+    router.push('/dashboard');
   } else {
     errorMessage.value = res.message;
   }

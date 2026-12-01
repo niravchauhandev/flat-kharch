@@ -141,6 +141,9 @@ if (!function_exists('get_user_avatar')) {
      */
     function get_user_avatar($avatarPath = null, $name = 'User')
     {
+        if ($avatarPath && file_exists(public_path($avatarPath))) {
+            return asset($avatarPath);
+        }
         if ($avatarPath && Storage::disk('public')->exists($avatarPath)) {
             return asset('storage/' . $avatarPath);
         }
