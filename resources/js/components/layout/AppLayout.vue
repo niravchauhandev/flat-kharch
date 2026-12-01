@@ -35,54 +35,56 @@
         <!-- Navigation Links -->
         <nav class="p-4 space-y-1.5">
           <router-link
-            to="/spa/dashboard"
+            to="/dashboard"
             @click="isMobileMenuOpen = false"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200"
-            :class="isActive('/spa/dashboard') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
+            :class="isActive('/dashboard') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
           >
             <LayoutDashboard class="w-4 h-4" />
             <span>Dashboard</span>
           </router-link>
 
           <router-link
-            to="/spa/members"
+            to="/members"
             @click="isMobileMenuOpen = false"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200"
-            :class="isActive('/spa/members') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
+            :class="isActive('/members') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
           >
             <Users class="w-4 h-4" />
             <span>Flat Members</span>
           </router-link>
 
           <router-link
-            to="/spa/expenses"
+            to="/pool"
             @click="isMobileMenuOpen = false"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200"
-            :class="isActive('/spa/expenses') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
+            :class="isActive('/pool') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
           >
-            <Receipt class="w-4 h-4" />
-            <span>Daily Expenses</span>
+            <WalletCards class="w-4 h-4" />
+            <span>Monthly Pool</span>
             <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">Live</span>
           </router-link>
 
           <router-link
-            to="/spa/pool"
+            to="/expenses"
             @click="isMobileMenuOpen = false"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200"
-            :class="isActive('/spa/pool') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
+            :class="isActive('/expenses') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
           >
-            <WalletCards class="w-4 h-4" />
-            <span>Monthly Pool</span>
+            <Receipt class="w-4 h-4" />
+            <span>Daily Expenses</span>
+            <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold">Soon</span>
           </router-link>
 
           <router-link
-            to="/spa/settlements"
+            to="/settlements"
             @click="isMobileMenuOpen = false"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200"
-            :class="isActive('/spa/settlements') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
+            :class="isActive('/settlements') ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'"
           >
             <Calculator class="w-4 h-4" />
             <span>Settlement</span>
+            <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold">Soon</span>
           </router-link>
         </nav>
       </div>
@@ -137,7 +139,7 @@
           <div class="flex items-center gap-2 text-xs md:text-sm text-slate-400">
             <span>Flat No: <strong class="text-emerald-400 font-medium">B-402, Shivalik</strong></span>
             <span>•</span>
-            <span class="hidden sm:inline">Active Month: <strong class="text-slate-200">October 2026</strong></span>
+            <span class="hidden sm:inline">Active Month: <strong class="text-slate-200">{{ currentMonthYear }}</strong></span>
           </div>
         </div>
 
@@ -188,12 +190,13 @@ const router = useRouter();
 const authStore = useAuthStore();
 const isMobileMenuOpen = ref(false);
 const deferredPrompt = ref(null);
+const currentMonthYear = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
 const isActive = (path) => route.path === path;
 
 const handleLogout = async () => {
   await authStore.logout();
-  router.push('/spa/login');
+  router.push('/login');
 };
 
 const handleBeforeInstallPrompt = (e) => {
