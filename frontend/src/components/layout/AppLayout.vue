@@ -11,8 +11,8 @@
         <!-- Logo & Branding -->
         <div class="h-16 flex items-center justify-between px-6 border-b border-slate-800/80">
           <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-white font-bold text-lg">
-              ₹
+            <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shadow-emerald-500/10 ring-1 ring-slate-200/80 shrink-0">
+              <BrandLogo variant="icon" :size="32" class="w-8 h-8" />
             </div>
             <div>
               <span class="font-extrabold text-base tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
@@ -173,6 +173,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import BrandLogo from '@/components/common/BrandLogo.vue';
 import { 
   LayoutDashboard, 
   Users, 

@@ -1,12 +1,13 @@
 // Flat-Kharch Service Worker
-const CACHE_NAME = 'flat-kharch-v3';
+const CACHE_NAME = 'flat-kharch-v5';
 const STATIC_ASSETS = [
   '/',
+  '/flat-kharch-logo.png',
+  '/flat-kharch-icon.png',
+  '/favicon.ico',
   '/manifest.json',
   '/pwa-icons/icon-192x192.png',
-  '/pwa-icons/icon-512x512.png',
-  '/pwa-icons/icon-192x192.svg',
-  '/pwa-icons/icon-512x512.svg'
+  '/pwa-icons/icon-512x512.png'
 ];
 
 self.addEventListener('install', (event) => {

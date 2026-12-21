@@ -1,12 +1,13 @@
 // Flat-Kharch Service Worker
-const CACHE_NAME = 'flat-kharch-v2';
+const CACHE_NAME = 'flat-kharch-v5';
 const STATIC_ASSETS = [
   '/',
+  '/flat-kharch-logo.png',
+  '/flat-kharch-icon.png',
+  '/favicon.ico',
   '/manifest.json',
   '/pwa-icons/icon-192x192.png',
-  '/pwa-icons/icon-512x512.png',
-  '/pwa-icons/icon-192x192.svg',
-  '/pwa-icons/icon-512x512.svg'
+  '/pwa-icons/icon-512x512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -40,8 +41,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const requestUrl = new URL(event.request.url);
 
-  // For API or auth requests: always network first
-  if (requestUrl.pathname.startsWith('/api') || event.request.method !== 'GET') {
+  // Never intercept cross-origin requests (e.g. Laravel API on wasmer.io), /api routes, or non-GET calls
+  if (
+    requestUrl.origin !== self.location.origin ||
+    requestUrl.pathname.startsWith('/api') ||
+    event.request.method !== 'GET'
+  ) {
     return;
   }
 
