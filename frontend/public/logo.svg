@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="fkLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="fkRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#0a544e"/>
+    </linearGradient>
+    <linearGradient id="fkBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <clipPath id="fkHouseClip">
+      <path d="
+        M 121 31
+        Q 128 25 135 31
+        L 228 110
+        Q 237 118 232 128
+        Q 228 135 218 135
+        L 204 135
+        L 204 202
+        Q 204 226 180 226
+        L 76 226
+        Q 52 226 52 202
+        L 52 135
+        L 38 135
+        Q 28 135 24 128
+        Q 19 118 28 110
+        Z
+      "/>
+    </clipPath>
+  </defs>
+  <g>
+    <!-- Split House Silhouette -->
+    <g clip-path="url(#fkHouseClip)">
+      <rect x="0" y="0" width="128" height="256" fill="url(#fkLeft)"/>
+      <rect x="128" y="0" width="128" height="256" fill="url(#fkRight)"/>
+    </g>
+
+    <!-- Crisp Geometric Indian Rupee (₹) Symbol -->
+    <g fill="#ffffff">
+      <!-- Top horizontal bar -->
+      <path d="M 96 98 L 166 98 L 158 112 L 88 112 Z"/>
+      <!-- Second horizontal bar -->
+      <path d="M 96 122 L 166 122 L 158 136 L 88 136 Z"/>
+      <!-- Curved bowl + diagonal leg -->
+      <path d="
+        M 110 105
+        L 125 105
+        C 143 105 153 116 153 131
+        C 153 146 141 157 121 159
+        L 118 159
+        L 155 198
+        L 133 198
+        L 94 159
+        L 94 147
+        L 114 147
+        C 129 147 137 141 137 131
+        C 137 120 129 112 115 112
+        L 110 112
+        Z
+      "/>
+    </g>
+  </g>
+</svg>

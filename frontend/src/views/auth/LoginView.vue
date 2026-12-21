@@ -6,12 +6,11 @@
 
     <div class="w-full max-w-md relative z-10">
       <!-- Brand Logo -->
-      <div class="text-center mb-8">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-cyan-500 shadow-xl shadow-emerald-500/25 text-white font-extrabold text-2xl mb-4">
-          ₹
+      <div class="text-center mb-7">
+        <div class="inline-flex items-center justify-center rounded-3xl bg-white px-5 py-3 shadow-2xl shadow-emerald-500/15 ring-1 ring-slate-200/80 mb-3">
+          <BrandLogo variant="full" :size="152" class="w-[152px] h-[152px]" />
         </div>
-        <h1 class="text-2xl font-bold tracking-tight text-white">Flat-Kharch</h1>
-        <p class="text-sm text-slate-400 mt-1">Smart Roommate Expense & Pool Management</p>
+        <p class="text-sm text-slate-400">Smart Roommate Expense &amp; Pool Management</p>
       </div>
 
       <!-- Login Card -->
@@ -108,6 +107,7 @@
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import BrandLogo from '@/components/common/BrandLogo.vue';
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-vue-next';
 
 const router = useRouter();
