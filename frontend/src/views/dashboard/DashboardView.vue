@@ -1,245 +1,382 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <!-- Welcome Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="space-y-5">
+      <!-- Hero Header (Matches reference layout) -->
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">
-            Kem Chho, {{ authStore.userName }} 👋
+          <p class="text-[13px] font-medium text-slate-500">
+            Kem Chho, {{ authStore.userName }}
+          </p>
+          <h1 class="text-[30px] sm:text-[34px] font-extrabold text-slate-900 tracking-tight leading-[1.12] mt-0.5">
+            Dashboard
           </h1>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1">
-            Live Central Pool &amp; Flatmate Overview
-            <span v-if="activePool" class="text-emerald-400 font-medium">
-              • {{ activePool.month_name }} {{ activePool.target_year }} ({{ activePool.pool_code }})
+          <p class="text-[13px] text-slate-500 mt-1">
+            Flat B-402, Shivalik •
+            <span class="font-semibold text-slate-700">
+              {{ activePool ? `${activePool.month_name} ${activePool.target_year}` : currentMonthYear }}
             </span>
+            <span v-if="activePool" class="text-sky-600 font-semibold"> ({{ activePool.pool_code }})</span>
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <router-link
-            to="/members"
-            class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700/80 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
+        <div class="hidden sm:flex items-center gap-2">
+          <button
+            v-if="activePool"
+            @click="shareOnWhatsApp"
+            class="px-3.5 py-2.5 rounded-2xl bg-[#DCFCE7] hover:bg-[#BBF7D0] border border-emerald-200/80 text-[#065F46] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
-            <Users class="w-3.5 h-3.5 text-slate-400" />
-            <span>Flat Members</span>
-          </router-link>
-
+            <Share2 class="w-3.5 h-3.5" />
+            <span>Share Summary</span>
+          </button>
           <router-link
             to="/pool"
-            class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-semibold shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition"
+            class="px-4 py-2.5 rounded-2xl fk-btn-blue text-xs font-bold flex items-center gap-1.5"
           >
             <WalletCards class="w-4 h-4" />
-            <span>Manage Monthly Pool</span>
+            <span>Manage Pool</span>
           </router-link>
         </div>
       </div>
 
-      <!-- Loading -->
-      <div v-if="loading" class="py-16 flex flex-col items-center justify-center text-slate-400">
-        <Loader2 class="w-8 h-8 animate-spin text-emerald-400 mb-2" />
-        <span class="text-xs">Loading live dashboard from Laravel API...</span>
+      <!-- Segmented 3-Tab Switcher (Overview active in Light Blue) -->
+      <SectionTabs />
+
+      <!-- Loading State -->
+      <div v-if="loading" class="py-16 flex flex-col items-center justify-center text-slate-500 fk-card">
+        <Loader2 class="w-8 h-8 animate-spin text-sky-500 mb-2.5" />
+        <span class="text-xs font-semibold">Loading live dashboard...</span>
       </div>
 
       <template v-else>
-        <!-- Key Metrics KPI Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 2x2 KPI Summary Card Grid (4-col on desktop!) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <!-- Pool Collected -->
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl">
-            <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-              <span>Pool Collected</span>
-              <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                <WalletCards class="w-4 h-4" />
-              </div>
+          <div class="fk-card fk-card-hover p-4 sm:p-5">
+            <div class="flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
+              <WalletCards class="w-3.5 h-3.5 text-sky-500 shrink-0" />
+              <span class="truncate">Pool Collected</span>
             </div>
-            <div class="mt-3">
-              <span class="text-2xl font-extrabold text-white">
+            <div class="mt-2.5">
+              <span class="text-[22px] sm:text-[26px] font-extrabold text-slate-900 tabular-nums tracking-tight block leading-tight">
                 {{ formatRupee(activePool?.total_collected ?? 0) }}
               </span>
-              <span class="block text-[11px] text-emerald-400 mt-1">
+              <span class="block text-[11px] font-medium text-emerald-600 mt-1.5 truncate">
                 <template v-if="activePool">
-                  {{ activePool.percentage }}% of {{ formatRupee(activePool.total_target) }} target
+                  {{ activePool.percentage }}% of {{ formatRupee(activePool.total_target) }}
                 </template>
                 <template v-else>
-                  No active pool cycle yet
+                  No active cycle
                 </template>
               </span>
             </div>
           </div>
 
           <!-- Pending Collection -->
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl">
-            <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-              <span>Pending Collection</span>
-              <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
-                <Clock class="w-4 h-4" />
-              </div>
+          <div class="fk-card fk-card-hover p-4 sm:p-5">
+            <div class="flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
+              <AlertTriangle class="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span class="truncate">Pending</span>
             </div>
-            <div class="mt-3">
-              <span class="text-2xl font-extrabold text-amber-400">
+            <div class="mt-2.5">
+              <span class="text-[22px] sm:text-[26px] font-extrabold text-slate-900 tabular-nums tracking-tight block leading-tight">
                 {{ formatRupee(activePool?.remaining_target ?? 0) }}
               </span>
-              <span class="block text-[11px] text-slate-400 mt-1">
+              <span class="block text-[11px] font-medium text-slate-500 mt-1.5 truncate">
                 <template v-if="activePool">
-                  {{ activePool.pending_count + activePool.partial_count }} roommate(s) pending
+                  {{ activePool.pending_count + activePool.partial_count }} flatmate(s) pending
                 </template>
                 <template v-else>
-                  Create a pool to start tracking
+                  Create pool cycle
                 </template>
               </span>
             </div>
           </div>
 
           <!-- My Share -->
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl">
-            <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-              <span>My Pool Share</span>
-              <div class="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
-                <PieChart class="w-4 h-4" />
-              </div>
+          <div class="fk-card fk-card-hover p-4 sm:p-5">
+            <div class="flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
+              <PieChart class="w-3.5 h-3.5 text-sky-500 shrink-0" />
+              <span class="truncate">My Share</span>
             </div>
-            <div class="mt-3">
-              <span class="text-2xl font-extrabold text-white">
+            <div class="mt-2.5">
+              <span class="text-[22px] sm:text-[26px] font-extrabold text-slate-900 tabular-nums tracking-tight block leading-tight">
                 {{ formatRupee(myContribution?.expected_amount ?? activePool?.target_amount_per_member ?? 0) }}
               </span>
-              <span class="block text-[11px] mt-1" :class="myContribution?.payment_status === 1 ? 'text-emerald-400' : 'text-cyan-400'">
+              <span
+                class="block text-[11px] font-semibold mt-1.5 truncate"
+                :class="myContribution?.payment_status === 1 ? 'text-emerald-600' : 'text-sky-600'"
+              >
                 <template v-if="myContribution">
-                  Status: {{ myContribution.status_label }} (Paid {{ formatRupee(myContribution.paid_amount) }})
+                  {{ myContribution.status_label }} • {{ formatRupee(myContribution.paid_amount) }}
                 </template>
                 <template v-else>
-                  Per flatmate monthly target
+                  Per flatmate share
                 </template>
               </span>
             </div>
           </div>
 
-          <!-- Active Roommates -->
-          <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl">
-            <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-              <span>Active Flatmates</span>
-              <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                <Users class="w-4 h-4" />
-              </div>
+          <!-- Active Flatmates -->
+          <div class="fk-card fk-card-hover p-4 sm:p-5">
+            <div class="flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
+              <Users class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span class="truncate">Flatmates</span>
             </div>
-            <div class="mt-3 flex items-end justify-between gap-2">
-              <div>
-                <span class="text-2xl font-extrabold text-white">{{ stats.active_members }}</span>
-                <span class="block text-[11px] text-indigo-300 mt-1">
+            <div class="mt-2.5 flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-[22px] sm:text-[26px] font-extrabold text-slate-900 tabular-nums tracking-tight block leading-tight">
+                  {{ stats.active_members }}
+                </span>
+                <span class="block text-[11px] font-medium text-slate-500 mt-1.5 truncate">
                   {{ stats.admin_count }} Admin • {{ stats.total_members }} Total
                 </span>
               </div>
-              <div class="flex -space-x-2">
+              <div class="hidden sm:flex -space-x-2 shrink-0">
                 <img
-                  v-for="m in membersPreview.slice(0, 4)"
+                  v-for="m in membersPreview.slice(0, 3)"
                   :key="m.id"
                   :src="m.avatar_url"
+                  :alt="m.name"
                   :title="m.name"
-                  class="w-7 h-7 rounded-full border-2 border-slate-900 object-cover"
+                  class="w-7 h-7 rounded-full border-2 border-white object-cover shadow-xs"
                 />
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Main Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Pool Contributions Feed -->
-          <div class="lg:col-span-2 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl p-5">
-            <div class="flex items-center justify-between mb-4">
+        <!-- Horizontal Week Date Strip (Active day in requested LIGHT GREEN!) -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[14px] font-extrabold text-slate-900 tracking-tight">
+              {{ weekRangeLabel }}
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button
+                @click="shiftWeek(-1)"
+                aria-label="Previous week"
+                class="w-8 h-8 rounded-xl bg-white border border-[#E6ECF0] shadow-xs flex items-center justify-center text-slate-600 hover:border-sky-300 hover:text-sky-600 transition cursor-pointer"
+              >
+                <ChevronLeft class="w-4 h-4" />
+              </button>
+              <button
+                @click="shiftWeek(1)"
+                aria-label="Next week"
+                class="w-8 h-8 rounded-xl bg-white border border-[#E6ECF0] shadow-xs flex items-center justify-center text-slate-600 hover:border-sky-300 hover:text-sky-600 transition cursor-pointer"
+              >
+                <ChevronRight class="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 overflow-x-auto fk-no-scrollbar pb-1 -mx-1 px-1">
+            <button
+              v-for="day in weekDays"
+              :key="day.iso"
+              @click="toggleDateFilter(day.iso)"
+              class="shrink-0 w-[72px] sm:flex-1 sm:min-w-[82px] py-3 px-2 rounded-[18px] flex flex-col items-center justify-center gap-0.5 transition-all duration-150 cursor-pointer"
+              :class="isDayHighlighted(day)
+                ? 'fk-card-green'
+                : 'bg-white border border-[#E6ECF0] text-slate-700 hover:border-emerald-300 shadow-[0_2px_8px_rgba(15,23,42,0.03)]'"
+            >
+              <span
+                class="text-[11px] font-semibold"
+                :class="isDayHighlighted(day) ? 'text-[#065F46]' : 'text-slate-500'"
+              >
+                {{ day.isToday ? 'Today' : day.weekday }}
+              </span>
+              <span
+                class="text-[20px] font-extrabold leading-tight tabular-nums"
+                :class="isDayHighlighted(day) ? 'text-[#064E3B]' : 'text-slate-900'"
+              >
+                {{ day.dayNum }}
+              </span>
+              <span
+                class="text-[10px] font-semibold tabular-nums mt-0.5"
+                :class="isDayHighlighted(day) ? 'text-[#047857]' : 'text-slate-400'"
+              >
+                {{ day.total > 0 ? formatRupee(day.total) : `↓${day.count}` }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Pill Track -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="fk-pill-track p-1 flex items-center gap-1 overflow-x-auto fk-no-scrollbar max-w-full">
+            <button
+              v-for="pill in statusPills"
+              :key="pill.value"
+              @click="activeStatusFilter = pill.value"
+              class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] text-xs font-bold transition-all duration-150 cursor-pointer"
+              :class="activeStatusFilter === pill.value
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'"
+            >
+              <span>{{ pill.label }}</span>
+              <span
+                class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                :class="activeStatusFilter === pill.value
+                  ? 'bg-sky-100 text-sky-700'
+                  : 'bg-white/70 text-slate-500'"
+              >
+                {{ pill.count }}
+              </span>
+            </button>
+          </div>
+
+          <button
+            v-if="selectedDateIso"
+            @click="selectedDateIso = ''"
+            class="shrink-0 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <span>All days</span>
+            <X class="w-3 h-3" />
+          </button>
+        </div>
+
+        <!-- Main Grid: Feed + Collection Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Recent Pool Contributions Feed -->
+          <div class="lg:col-span-2 space-y-3">
+            <div class="flex items-end justify-between gap-3">
               <div>
-                <h2 class="text-base font-bold text-white">Monthly Pool Contributions</h2>
-                <p class="text-xs text-slate-400">
-                  <template v-if="activePool">
-                    Live flatmate deposit ledger for {{ activePool.month_name }} {{ activePool.target_year }}
-                  </template>
-                  <template v-else>
-                    No active pool cycle found
-                  </template>
+                <h2 class="text-[20px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                  {{ selectedDateIso ? selectedDayTitle : 'Today' }}
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  {{ selectedDateIso ? selectedDateIso : todayFullLabel }}
                 </p>
               </div>
-              <router-link to="/pool" class="text-xs text-emerald-400 font-semibold hover:underline">
-                Open Pool Ledger
-              </router-link>
+
+              <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                <span v-if="activePool" class="tabular-nums">
+                  <strong class="text-emerald-600">{{ activePool.paid_count }}</strong> paid •
+                  <strong class="text-slate-700">{{ activePool.pending_count + activePool.partial_count }}</strong> due
+                </span>
+                <router-link to="/pool" class="text-sky-600 hover:text-sky-700 font-bold whitespace-nowrap">
+                  Ledger →
+                </router-link>
+              </div>
             </div>
 
-            <div v-if="recentContributions.length === 0" class="py-10 text-center text-xs text-slate-400">
-              No contributions recorded yet. Visit Monthly Pool to initialize a cycle.
+            <div v-if="filteredContributions.length === 0" class="fk-card p-10 text-center">
+              <div class="w-11 h-11 rounded-2xl bg-sky-50 text-sky-500 flex items-center justify-center mx-auto mb-3">
+                <WalletCards class="w-5 h-5" />
+              </div>
+              <p class="text-sm font-bold text-slate-800">No entries found</p>
+              <p class="text-xs text-slate-500 mt-1">
+                {{ selectedDateIso ? 'No pool payments recorded on this date.' : 'Try changing the filter or open Monthly Pool to initialize a cycle.' }}
+              </p>
             </div>
 
-            <div v-else class="divide-y divide-slate-800/80">
-              <div v-for="item in recentContributions" :key="item.id" class="py-3 flex items-center justify-between gap-3">
+            <div v-else class="space-y-2.5">
+              <div
+                v-for="item in filteredContributions"
+                :key="item.id"
+                class="fk-card fk-card-hover p-3.5 sm:p-4 flex items-center justify-between gap-3"
+              >
                 <div class="flex items-center gap-3 min-w-0">
-                  <img
-                    v-if="item.avatar_url"
-                    :src="item.avatar_url"
-                    :alt="item.user_name"
-                    class="w-10 h-10 rounded-xl object-cover border border-slate-800 shrink-0"
-                  />
+                  <div class="w-11 h-11 rounded-[14px] bg-[#F0F9FF] border border-sky-100 overflow-hidden flex items-center justify-center shrink-0">
+                    <img
+                      v-if="item.avatar_url"
+                      :src="item.avatar_url"
+                      :alt="item.user_name"
+                      class="w-full h-full object-cover"
+                    />
+                    <User v-else class="w-5 h-5 text-sky-500" />
+                  </div>
                   <div class="min-w-0">
-                    <h3 class="text-sm font-semibold text-slate-100 truncate">{{ item.user_name }}</h3>
-                    <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                    <h3 class="text-[14px] font-bold text-slate-900 truncate leading-snug">
+                      {{ item.user_name }}
+                    </h3>
+                    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
                       <span>{{ item.payment_mode_name !== '-' ? item.payment_mode_name : 'Not paid yet' }}</span>
                       <span v-if="item.payment_date">• {{ item.payment_date }}</span>
-                      <span v-if="item.transaction_reference">• {{ item.transaction_reference }}</span>
+                      <span v-if="item.transaction_reference" class="truncate max-w-[120px]">• {{ item.transaction_reference }}</span>
                     </div>
                   </div>
                 </div>
 
                 <div class="text-right shrink-0">
-                  <span
-                    class="text-sm font-bold block"
-                    :class="item.payment_status === 1 ? 'text-emerald-400' : (item.payment_status === 3 ? 'text-amber-400' : 'text-rose-400')"
-                  >
-                    {{ formatRupee(item.paid_amount) }} / {{ formatRupee(item.expected_amount) }}
+                  <span class="text-[15px] font-extrabold text-slate-900 tabular-nums block leading-tight">
+                    {{ formatRupee(item.paid_amount) }}
                   </span>
-                  <span class="inline-block text-[10px] text-slate-400">{{ item.payment_status_name }}</span>
+                  <span
+                    class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1"
+                    :class="item.payment_status === 1
+                      ? 'bg-[#DCFCE7] text-[#15803D]'
+                      : (item.payment_status === 3
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-rose-100 text-rose-700')"
+                  >
+                    {{ item.payment_status_name }}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Pool Breakdown & WhatsApp Share -->
-          <div class="space-y-6">
-            <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl p-5">
-              <h2 class="text-base font-bold text-white mb-1">Collection Breakdown</h2>
-              <p class="text-xs text-slate-400 mb-4">Current cycle progress summary</p>
-
-              <div v-if="activePool" class="space-y-3.5 text-xs">
+          <!-- Collection Breakdown Card (Light Green Progress Theme!) -->
+          <div class="space-y-4">
+            <div class="fk-card p-5">
+              <div class="flex items-start justify-between gap-2 mb-4">
                 <div>
-                  <div class="flex justify-between mb-1">
-                    <span class="text-slate-300">Overall Collection</span>
-                    <span class="font-semibold text-emerald-400">{{ activePool.percentage }}%</span>
-                  </div>
-                  <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400" :style="{ width: activePool.percentage + '%' }"></div>
-                  </div>
+                  <h2 class="text-[16px] font-extrabold text-slate-900 tracking-tight">
+                    Pool Progress
+                  </h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Current month collection status</p>
                 </div>
-
-                <div class="grid grid-cols-3 gap-2 pt-2">
-                  <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-center">
-                    <span class="block text-lg font-bold text-emerald-400">{{ activePool.paid_count }}</span>
-                    <span class="text-[11px] text-slate-400">Paid</span>
-                  </div>
-                  <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-center">
-                    <span class="block text-lg font-bold text-amber-400">{{ activePool.partial_count }}</span>
-                    <span class="text-[11px] text-slate-400">Partial</span>
-                  </div>
-                  <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-center">
-                    <span class="block text-lg font-bold text-rose-400">{{ activePool.pending_count }}</span>
-                    <span class="text-[11px] text-slate-400">Pending</span>
-                  </div>
-                </div>
-
-                <div class="pt-4 border-t border-slate-800">
-                  <button
-                    @click="shareOnWhatsApp"
-                    class="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-2 transition"
-                  >
-                    <span>📲 Share Pool Summary on WhatsApp</span>
-                  </button>
-                </div>
+                <span
+                  v-if="activePool"
+                  class="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-extrabold tabular-nums"
+                >
+                  {{ activePool.percentage }}%
+                </span>
               </div>
-              <div v-else class="text-xs text-slate-400 py-6 text-center">
+
+              <div v-if="activePool" class="space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="font-semibold text-slate-600">Collected</span>
+                    <span class="font-bold text-slate-900 tabular-nums">
+                      {{ formatRupee(activePool.total_collected) }} / {{ formatRupee(activePool.total_target) }}
+                    </span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-[#ECF1F4] overflow-hidden">
+                    <div
+                      class="h-full rounded-full bg-gradient-to-r from-[#4ADE80] to-[#16A34A] transition-all duration-500"
+                      :style="{ width: activePool.percentage + '%' }"
+                    ></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="p-3 rounded-2xl bg-[#DCFCE7]/75 border border-emerald-200/80 text-center">
+                    <span class="block text-lg font-extrabold text-[#065F46] tabular-nums">{{ activePool.paid_count }}</span>
+                    <span class="text-[11px] font-semibold text-[#15803D]">Paid</span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-center">
+                    <span class="block text-lg font-extrabold text-amber-700 tabular-nums">{{ activePool.partial_count }}</span>
+                    <span class="text-[11px] font-semibold text-amber-600">Partial</span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200/80 text-center">
+                    <span class="block text-lg font-extrabold text-rose-700 tabular-nums">{{ activePool.pending_count }}</span>
+                    <span class="text-[11px] font-semibold text-rose-600">Pending</span>
+                  </div>
+                </div>
+
+                <button
+                  @click="shareOnWhatsApp"
+                  class="w-full py-3 px-4 rounded-2xl fk-btn-blue font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Share2 class="w-4 h-4" />
+                  <span>Share Pool Summary on WhatsApp</span>
+                </button>
+              </div>
+              <div v-else class="text-xs text-slate-500 py-6 text-center">
                 No active monthly pool cycle.
+                <router-link to="/pool" class="block mt-2 text-sky-600 font-bold">Create Pool Cycle →</router-link>
               </div>
             </div>
           </div>
@@ -250,8 +387,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
+import SectionTabs from '@/components/common/SectionTabs.vue';
 import { useAuthStore } from '@/stores/auth';
 import apiClient from '@/api/axios';
 import { formatRupee } from '@/utils/format';
@@ -259,8 +397,13 @@ import {
   Users,
   WalletCards,
   PieChart,
-  Clock,
+  AlertTriangle,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
+  Share2,
+  User,
+  X,
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
@@ -270,6 +413,98 @@ const activePool = ref(null);
 const myContribution = ref(null);
 const recentContributions = ref([]);
 const membersPreview = ref([]);
+
+const activeStatusFilter = ref('all');
+const weekOffset = ref(0);
+const selectedDateIso = ref('');
+
+const currentMonthYear = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+const todayFullLabel = new Date().toLocaleDateString('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'short',
+});
+
+const toIsoDate = (d) => {
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const dy = String(d.getDate()).padStart(2, '0');
+  return `${yr}-${mo}-${dy}`;
+};
+
+const todayIso = toIsoDate(new Date());
+
+// Build 7-day strip starting around today (Monday-based or Tuesday-based; Monday start is clean)
+const weekDays = computed(() => {
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  base.setDate(base.getDate() - 1 + weekOffset.value * 7);
+
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    const iso = toIsoDate(d);
+    const matches = recentContributions.value.filter((c) => c.payment_date === iso);
+    const total = matches.reduce((sum, c) => sum + Number(c.paid_amount || 0), 0);
+    return {
+      iso,
+      weekday: d.toLocaleDateString('en-US', { weekday: 'short' }),
+      dayNum: d.getDate(),
+      monthShort: d.toLocaleDateString('en-US', { month: 'short' }),
+      isToday: iso === todayIso,
+      count: matches.length,
+      total,
+    };
+  });
+});
+
+const weekRangeLabel = computed(() => {
+  if (!weekDays.value.length) return '';
+  const first = weekDays.value[0];
+  const last = weekDays.value[weekDays.value.length - 1];
+  return `${first.dayNum} ${first.monthShort} to ${last.dayNum} ${last.monthShort}`;
+});
+
+const selectedDayTitle = computed(() => {
+  if (!selectedDateIso.value) return 'Today';
+  const match = weekDays.value.find((d) => d.iso === selectedDateIso.value);
+  return match?.isToday ? 'Today' : (match ? `${match.weekday} ${match.dayNum} ${match.monthShort}` : 'Selected Day');
+});
+
+const isDayHighlighted = (day) => {
+  return selectedDateIso.value ? day.iso === selectedDateIso.value : day.isToday;
+};
+
+const shiftWeek = (delta) => {
+  weekOffset.value += delta;
+};
+
+const toggleDateFilter = (iso) => {
+  selectedDateIso.value = selectedDateIso.value === iso ? '' : iso;
+};
+
+const paidCount = computed(() => recentContributions.value.filter((c) => c.payment_status === 1).length);
+const partialCount = computed(() => recentContributions.value.filter((c) => c.payment_status === 3).length);
+const pendingCount = computed(() => recentContributions.value.filter((c) => c.payment_status !== 1 && c.payment_status !== 3).length);
+
+const statusPills = computed(() => [
+  { value: 'all', label: 'All', count: recentContributions.value.length },
+  { value: 'paid', label: 'Paid', count: paidCount.value },
+  { value: 'partial', label: 'Partial', count: partialCount.value },
+  { value: 'pending', label: 'Pending', count: pendingCount.value },
+]);
+
+const filteredContributions = computed(() => {
+  return recentContributions.value.filter((item) => {
+    if (selectedDateIso.value && item.payment_date !== selectedDateIso.value) {
+      return false;
+    }
+    if (activeStatusFilter.value === 'paid') return item.payment_status === 1;
+    if (activeStatusFilter.value === 'partial') return item.payment_status === 3;
+    if (activeStatusFilter.value === 'pending') return item.payment_status !== 1 && item.payment_status !== 3;
+    return true;
+  });
+});
 
 const fetchDashboard = async () => {
   loading.value = true;

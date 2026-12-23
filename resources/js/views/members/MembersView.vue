@@ -1,106 +1,133 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="space-y-5">
+      <!-- Hero Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">Flat Members</h1>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1">
-            Manage roommates, login access, and role permissions
+          <p class="text-[13px] font-medium text-slate-500">Roommate Directory</p>
+          <h1 class="text-[28px] sm:text-[32px] font-extrabold text-slate-900 tracking-tight leading-[1.12] mt-0.5">
+            Flat Members
+          </h1>
+          <p class="text-[13px] text-slate-500 mt-1">
+            Manage roommates, login access &amp; role permissions
           </p>
         </div>
 
         <button
           v-if="canAddMember"
           @click="openAddModal"
-          class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-semibold shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition"
+          class="px-4 py-2.5 rounded-2xl fk-btn-blue text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-auto"
         >
           <UserPlus class="w-4 h-4" />
-          <span>+ Add New Flatmate</span>
+          <span>Add Flatmate</span>
         </button>
       </div>
+
+      <!-- Segmented Tabs (Members active in Light Blue) -->
+      <SectionTabs />
 
       <!-- Status Banner -->
       <div
         v-if="banner.message"
-        class="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3"
+        class="p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-3"
         :class="banner.type === 'success'
-          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'"
+          ? 'bg-[#DCFCE7] border-emerald-200 text-[#065F46]'
+          : 'bg-rose-50 border-rose-200 text-rose-700'"
       >
         <span>{{ banner.message }}</span>
-        <button @click="banner.message = ''" class="opacity-70 hover:opacity-100">
+        <button @click="banner.message = ''" class="opacity-70 hover:opacity-100 cursor-pointer">
           <X class="w-4 h-4" />
         </button>
       </div>
 
-      <!-- Search & Filters -->
-      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div class="relative sm:col-span-2">
-          <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Search by name, phone or email..."
-            class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-          />
+      <!-- Compact Summary Strip -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div class="fk-card-green rounded-[18px] p-3.5 text-center">
+          <span class="block text-xl sm:text-2xl font-extrabold text-[#064E3B] tabular-nums">{{ activeCount }}</span>
+          <span class="text-[11px] font-bold text-[#065F46]">Active</span>
         </div>
+        <div class="fk-card p-3.5 text-center">
+          <span class="block text-xl sm:text-2xl font-extrabold text-sky-600 tabular-nums">{{ adminCount }}</span>
+          <span class="text-[11px] font-bold text-slate-500">Admin</span>
+        </div>
+        <div class="fk-card p-3.5 text-center">
+          <span class="block text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{{ members.length }}</span>
+          <span class="text-[11px] font-bold text-slate-500">Total</span>
+        </div>
+      </div>
 
-        <select
-          v-model="roleFilter"
-          class="px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-        >
-          <option value="">All Roles</option>
-          <option :value="1">Admin</option>
-          <option :value="2">Member</option>
-        </select>
+      <!-- Search & Filter Pill Controls -->
+      <div class="space-y-2.5">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Search by name, phone or email..."
+              class="w-full pl-10 pr-4 py-2.5 fk-input text-xs"
+            />
+          </div>
 
-        <select
-          v-model="statusFilter"
-          class="px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-        >
-          <option value="">All Status</option>
-          <option :value="1">Active</option>
-          <option :value="2">Inactive</option>
-        </select>
+          <div class="flex gap-2">
+            <select
+              v-model="roleFilter"
+              class="flex-1 sm:w-36 px-3.5 py-2.5 fk-input text-xs font-semibold"
+            >
+              <option value="">All Roles</option>
+              <option :value="1">Admin</option>
+              <option :value="2">Member</option>
+            </select>
+
+            <select
+              v-model="statusFilter"
+              class="flex-1 sm:w-36 px-3.5 py-2.5 fk-input text-xs font-semibold"
+            >
+              <option value="">All Status</option>
+              <option :value="1">Active</option>
+              <option :value="2">Inactive</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="py-12 flex flex-col items-center justify-center text-slate-400">
-        <Loader2 class="w-8 h-8 animate-spin text-emerald-400 mb-2" />
-        <span class="text-xs">Loading members from REST API...</span>
+      <div v-if="loading" class="py-12 flex flex-col items-center justify-center text-slate-500 fk-card">
+        <Loader2 class="w-8 h-8 animate-spin text-sky-500 mb-2" />
+        <span class="text-xs font-semibold">Loading flatmates...</span>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="filteredMembers.length === 0" class="py-12 text-center text-xs text-slate-400">
-        No flatmates match your search/filter.
+      <div v-else-if="filteredMembers.length === 0" class="py-12 text-center fk-card p-6">
+        <p class="text-sm font-bold text-slate-800">No flatmates found</p>
+        <p class="text-xs text-slate-500 mt-1">Try adjusting your search or filters.</p>
       </div>
 
       <!-- Members Grid -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
         <div
           v-for="member in filteredMembers"
           :key="member.id"
-          class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-xl hover:border-slate-700/80 transition flex flex-col justify-between"
+          class="fk-card fk-card-hover p-4 sm:p-5 flex flex-col justify-between"
         >
           <div>
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-teal-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg overflow-hidden shrink-0">
+                <div class="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-sky-200/80 flex items-center justify-center text-sky-600 font-extrabold text-lg overflow-hidden shrink-0">
                   <img v-if="member.avatar_url" :src="member.avatar_url" :alt="member.name" class="w-full h-full object-cover" />
                   <span v-else>{{ member.name[0].toUpperCase() }}</span>
                 </div>
                 <div class="min-w-0">
-                  <h3 class="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+                  <h3 class="text-[14px] font-extrabold text-slate-900 flex items-center gap-1.5 flex-wrap leading-snug">
                     <span class="truncate">{{ member.name }}</span>
                     <span
-                      class="text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                      :class="member.role === 1 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-300'"
+                      class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                      :class="member.role === 1 ? 'bg-sky-100 text-sky-700' : 'bg-[#ECF1F4] text-slate-600'"
                     >
                       {{ member.role === 1 ? 'Admin' : 'Member' }}
                     </span>
                   </h3>
-                  <p class="text-xs text-slate-400 mt-0.5">{{ member.phone || 'No phone' }}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">{{ member.phone || 'No phone' }}</p>
                 </div>
               </div>
 
@@ -109,7 +136,7 @@
                   v-if="canEditMember"
                   @click="openEditModal(member)"
                   title="Edit Member"
-                  class="p-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 transition"
+                  class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-600 transition cursor-pointer"
                 >
                   <Pencil class="w-3.5 h-3.5" />
                 </button>
@@ -117,146 +144,121 @@
                   v-if="canDeleteMember && member.id !== authStore.user?.id"
                   @click="deleteMember(member)"
                   title="Delete Member"
-                  class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition"
+                  class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
                 >
                   <Trash2 class="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-slate-800/60 space-y-1.5 text-xs text-slate-400">
+            <div class="mt-4 pt-3 border-t border-[#EEF2F5] space-y-2 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <span>Email:</span>
-                <span class="text-slate-200 font-medium truncate max-w-[200px]">{{ member.email }}</span>
+                <span class="text-slate-500 font-medium">Email</span>
+                <span class="text-slate-800 font-semibold truncate max-w-[190px]">{{ member.email }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span>Status:</span>
+                <span class="text-slate-500 font-medium">Status</span>
                 <span
-                  class="inline-flex items-center gap-1.5 font-semibold text-[11px]"
-                  :class="member.status === 1 ? 'text-emerald-400' : 'text-rose-400'"
+                  class="inline-flex items-center gap-1.5 font-bold text-[11px] px-2.5 py-0.5 rounded-full"
+                  :class="member.status === 1 ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-rose-100 text-rose-700'"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full" :class="member.status === 1 ? 'bg-emerald-400' : 'bg-rose-400'"></span>
+                  <span class="w-1.5 h-1.5 rounded-full" :class="member.status === 1 ? 'bg-emerald-500' : 'bg-rose-500'"></span>
                   {{ member.status === 1 ? 'Active' : 'Inactive' }}
                 </span>
               </div>
             </div>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between">
+          <div class="mt-4 pt-3 border-t border-[#EEF2F5] flex items-center justify-between">
             <button
               v-if="canToggleStatus && member.id !== authStore.user?.id"
               @click="toggleStatus(member)"
-              class="text-[11px] font-semibold transition"
-              :class="member.status === 1 ? 'text-amber-400 hover:text-amber-300' : 'text-emerald-400 hover:text-emerald-300'"
+              class="text-[11px] font-bold transition cursor-pointer"
+              :class="member.status === 1 ? 'text-amber-600 hover:text-amber-700' : 'text-emerald-600 hover:text-emerald-700'"
             >
               {{ member.status === 1 ? 'Deactivate' : 'Activate' }}
             </button>
-            <span v-else class="text-[11px] text-slate-500">
+            <span v-else class="text-[11px] font-semibold text-sky-600">
               {{ member.id === authStore.user?.id ? 'Current Session' : '' }}
             </span>
-            <span class="text-[11px] text-slate-500">Joined: {{ member.created_at?.split(' ')[0] }}</span>
+            <span class="text-[11px] text-slate-400">Joined {{ member.created_at?.split(' ')[0] }}</span>
           </div>
         </div>
       </div>
 
-      <!-- Add / Edit Member Modal -->
-      <div v-if="showModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <!-- Add / Edit Member Modal (Bottom sheet on mobile!) -->
+      <div
+        v-if="showModal"
+        @click.self="showModal = false"
+        class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      >
+        <div class="bg-white border border-[#E6ECF0] rounded-t-[28px] sm:rounded-[26px] w-full max-w-md p-5 sm:p-6 shadow-2xl fk-animate-up max-h-[90vh] overflow-y-auto">
+          <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-4 sm:hidden"></div>
           <div class="flex items-center justify-between mb-5">
-            <h2 class="text-base font-bold text-white">
+            <h2 class="text-base font-extrabold text-slate-900">
               {{ isEditMode ? 'Edit Flatmate Details' : 'Add New Flatmate' }}
             </h2>
-            <button @click="showModal = false" class="text-slate-400 hover:text-white">
-              <X class="w-5 h-5" />
+            <button @click="showModal = false" class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 cursor-pointer">
+              <X class="w-4 h-4" />
             </button>
           </div>
 
-          <div v-if="modalError" class="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+          <div v-if="modalError" class="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
             {{ modalError }}
           </div>
 
           <form @submit.prevent="saveMember" class="space-y-3.5">
-            <!-- Avatar Preview & Upload -->
-            <div class="flex items-center gap-4 pb-1">
-              <div class="w-14 h-14 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center text-slate-400 font-bold shrink-0">
+            <!-- Avatar Upload -->
+            <div class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#F5F7F8] border border-[#E6ECF0]">
+              <div class="w-14 h-14 rounded-2xl bg-white border border-[#E6ECF0] overflow-hidden flex items-center justify-center text-sky-600 font-extrabold text-lg shrink-0">
                 <img v-if="avatarPreview" :src="avatarPreview" class="w-full h-full object-cover" />
                 <span v-else>{{ (form.name || 'U')[0].toUpperCase() }}</span>
               </div>
-              <div class="flex-1">
-                <label class="block text-xs font-medium text-slate-300 mb-1">Profile Photo (Optional)</label>
+              <div class="flex-1 min-w-0">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Profile Photo (Optional)</label>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/jpg"
                   @change="handleAvatarChange"
-                  class="block w-full text-[11px] text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700"
+                  class="block w-full text-[11px] text-slate-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sky-100 file:text-sky-700 hover:file:bg-sky-200"
                 />
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
-              <input
-                v-model="form.name"
-                type="text"
-                required
-                placeholder="e.g. Rahul Sharma"
-                class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500/40 outline-none"
-              />
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Full Name</label>
+              <input v-model="form.name" type="text" required placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 fk-input text-xs" />
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1">Email</label>
-              <input
-                v-model="form.email"
-                type="email"
-                required
-                placeholder="rahul@example.com"
-                class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500/40 outline-none"
-              />
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Email</label>
+              <input v-model="form.email" type="email" required placeholder="rahul@example.com" class="w-full px-3.5 py-2.5 fk-input text-xs" />
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1">Mobile Number</label>
-              <input
-                v-model="form.phone"
-                type="text"
-                required
-                placeholder="9876543210"
-                class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500/40 outline-none"
-              />
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Mobile Number</label>
+              <input v-model="form.phone" type="text" required placeholder="9876543210" class="w-full px-3.5 py-2.5 fk-input text-xs" />
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1">
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">
                 Password
-                <span v-if="isEditMode" class="text-slate-500">(Leave blank to keep existing)</span>
+                <span v-if="isEditMode" class="text-slate-400 font-medium">(Leave blank to keep existing)</span>
               </label>
-              <input
-                v-model="form.password"
-                type="password"
-                :required="!isEditMode"
-                placeholder="At least 6 characters"
-                class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500/40 outline-none"
-              />
+              <input v-model="form.password" type="password" :required="!isEditMode" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 fk-input text-xs" />
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1">Role</label>
-                <select
-                  v-model.number="form.role"
-                  class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500/40 outline-none"
-                >
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Role</label>
+                <select v-model.number="form.role" class="w-full px-3.5 py-2.5 fk-input text-xs">
                   <option :value="2">Flat Member</option>
-                  <option :value="1">Admin / Coordinator</option>
+                  <option :value="1">Admin</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1">Status</label>
-                <select
-                  v-model.number="form.status"
-                  class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500/40 outline-none"
-                >
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Status</label>
+                <select v-model.number="form.status" class="w-full px-3.5 py-2.5 fk-input text-xs">
                   <option :value="1">Active</option>
                   <option :value="2">Inactive</option>
                 </select>
@@ -267,14 +269,14 @@
               <button
                 type="button"
                 @click="showModal = false"
-                class="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 :disabled="submitting"
-                class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-xs transition disabled:opacity-50"
+                class="px-5 py-2.5 rounded-2xl fk-btn-blue font-bold text-xs disabled:opacity-50 cursor-pointer"
               >
                 {{ submitting ? 'Saving...' : (isEditMode ? 'Update Flatmate' : 'Save Flatmate') }}
               </button>
@@ -289,6 +291,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
+import SectionTabs from '@/components/common/SectionTabs.vue';
 import { useAuthStore } from '@/stores/auth';
 import apiClient from '@/api/axios';
 import { UserPlus, Search, Loader2, X, Pencil, Trash2 } from 'lucide-vue-next';
@@ -322,6 +325,9 @@ const form = ref({
   role: 2,
   status: 1,
 });
+
+const activeCount = computed(() => members.value.filter((m) => Number(m.status) === 1).length);
+const adminCount = computed(() => members.value.filter((m) => Number(m.role) === 1).length);
 
 const fetchMembers = async () => {
   loading.value = true;

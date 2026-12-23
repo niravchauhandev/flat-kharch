@@ -1,5 +1,5 @@
 <template>
-  <div id="flat-kharch-app" class="min-h-screen bg-slate-950 font-['Plus_Jakarta_Sans',sans-serif]">
+  <div id="flat-kharch-app" class="min-h-screen bg-[#F5F7F8] text-slate-900 font-['Plus_Jakarta_Sans',sans-serif]">
     <router-view />
   </div>
 </template>
