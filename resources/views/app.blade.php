@@ -7,10 +7,10 @@
 
     <!-- PWA Settings -->
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#020617">
+    <meta name="theme-color" content="#F5F7F8">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Flat-Kharch">
     <link rel="icon" type="image/png" href="/flat-kharch-icon.png">
     <link rel="shortcut icon" href="/favicon.ico">
@@ -23,7 +23,7 @@
     
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-slate-950 text-slate-100 antialiased font-['Plus_Jakarta_Sans',sans-serif] min-h-screen select-none md:select-auto">
+<body class="bg-[#F5F7F8] text-slate-900 antialiased font-['Plus_Jakarta_Sans',sans-serif] min-h-screen select-none md:select-auto">
     <div id="app"></div>
 
     <!-- Register Service Worker for PWA -->
