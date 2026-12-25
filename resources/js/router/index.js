@@ -3,6 +3,7 @@ import LoginView from '@/views/auth/LoginView.vue';
 import DashboardView from '@/views/dashboard/DashboardView.vue';
 import MembersView from '@/views/members/MembersView.vue';
 import MonthlyPoolView from '@/views/pool/MonthlyPoolView.vue';
+import CashAdvanceView from '@/views/cash-advance/CashAdvanceView.vue';
 import ComingSoonView from '@/views/common/ComingSoonView.vue';
 
 const routes = [
@@ -35,6 +36,12 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
+        path: '/cash-advance',
+        name: 'cash-advance',
+        component: CashAdvanceView,
+        meta: { requiresAuth: true },
+    },
+    {
         path: '/expenses',
         name: 'expenses',
         component: ComingSoonView,
@@ -57,6 +64,7 @@ const routes = [
     // Legacy URL redirects
     { path: '/user', redirect: '/members' },
     { path: '/monthly-pool', redirect: '/pool' },
+    { path: '/cash-advances', redirect: '/cash-advance' },
     { path: '/spa', redirect: '/dashboard' },
     { path: '/spa/:pathMatch(.*)*', redirect: (to) => `/${Array.isArray(to.params.pathMatch) ? to.params.pathMatch.join('/') : (to.params.pathMatch || 'dashboard')}` },
     {

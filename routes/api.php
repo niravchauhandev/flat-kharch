@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CashAdvanceController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\MemberController;
 use App\Http\Controllers\Api\MonthlyPoolController;
@@ -36,5 +37,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('{id}', [MonthlyPoolController::class, 'destroy']);
         Route::post('contributions/{contributionId}/payment', [MonthlyPoolController::class, 'recordPayment']);
         Route::get('contributions/{contributionId}/whatsapp-reminder', [MonthlyPoolController::class, 'whatsappReminder']);
+    });
+
+    // Cash Advances & Petty Cash Drawer
+    Route::prefix('cash-advances')->group(function () {
+        Route::get('/', [CashAdvanceController::class, 'index']);
+        Route::post('/', [CashAdvanceController::class, 'store']);
+        Route::get('{id}', [CashAdvanceController::class, 'show']);
+        Route::put('{id}', [CashAdvanceController::class, 'update']);
+        Route::post('{id}/settle', [CashAdvanceController::class, 'settle']);
+        Route::delete('{id}', [CashAdvanceController::class, 'destroy']);
     });
 });

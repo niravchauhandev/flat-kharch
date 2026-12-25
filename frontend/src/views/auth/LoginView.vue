@@ -30,15 +30,6 @@
           </p>
         </div>
 
-        <!-- Error Alert -->
-        <div
-          v-if="errorMessage"
-          class="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-start gap-2.5"
-        >
-          <AlertCircle class="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
-          <span>{{ errorMessage }}</span>
-        </div>
-
         <form @submit.prevent="handleSubmit" class="space-y-4">
           <!-- Email / Mobile -->
           <div>
@@ -117,11 +108,13 @@
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { useToastStore } from '@/stores/toast';
 import BrandLogo from '@/components/common/BrandLogo.vue';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-vue-next';
+import { Eye, EyeOff, Loader2 } from 'lucide-vue-next';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const toast = useToastStore();
 
 const form = reactive({
   login: '',
@@ -131,19 +124,18 @@ const form = reactive({
 
 const showPassword = ref(false);
 const loading = ref(false);
-const errorMessage = ref('');
 
 const handleSubmit = async () => {
   loading.value = true;
-  errorMessage.value = '';
 
   const res = await authStore.login(form.login, form.password);
   loading.value = false;
 
   if (res.success) {
+    toast.success('You have successfully logged in.');
     router.push('/dashboard');
   } else {
-    errorMessage.value = res.message;
+    toast.error(res.message || 'Invalid credentials.');
   }
 };
 </script>

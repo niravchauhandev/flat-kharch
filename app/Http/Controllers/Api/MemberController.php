@@ -6,15 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
+use Throwable;
 
 class MemberController extends Controller
 {
-    /**
-     * Display a listing of flat members
-     */
     public function index(Request $request): JsonResponse
     {
         $query = User::query();
@@ -57,51 +56,62 @@ class MemberController extends Controller
         ]);
     }
 
-    /**
-     * Store a newly created flat member
-     */
     public function store(Request $request): JsonResponse
     {
         if (!$request->user()->can('user add')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'name'     => 'required|string|max:100',
             'email'    => 'required|email|max:150|unique:users,email',
-            'phone'    => 'required|string|max:20|unique:users,phone',
+            'phone'    => 'required|digits:10|unique:users,phone',
             'role'     => 'required|in:1,2',
             'password' => 'required|string|min:6',
             'avatar'   => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'status'   => 'required|in:1,2',
-        ]);
+        ], $this->validationMessages());
 
-        $avatarPath = $this->uploadAvatar($request);
+        $avatarPath = null;
 
-        $roleId = (int)$request->input('role');
-        $user = User::create([
-            'name'      => $request->input('name'),
-            'email'     => $request->input('email'),
-            'phone'     => $request->input('phone'),
-            'role'      => $roleId,
-            'password'  => Hash::make($request->input('password')),
-            'avatar'    => $avatarPath,
-            'is_active' => (int)$request->input('status'),
-            'status'    => (int)$request->input('status'),
-        ]);
+        DB::beginTransaction();
+        try {
+            $avatarPath = $this->uploadAvatar($request);
+            $roleId = (int) $validated['role'];
+            $status = (int) $validated['status'];
 
-        $this->syncMemberRole($user, $roleId);
+            $user = User::create([
+                'name'      => trim($validated['name']),
+                'email'     => trim($validated['email']),
+                'phone'     => trim($validated['phone']),
+                'role'      => $roleId,
+                'password'  => Hash::make($validated['password']),
+                'avatar'    => $avatarPath,
+                'is_active' => $status,
+                'status'    => $status,
+            ]);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Member added successfully.',
-            'data'    => $this->formatMember($user),
-        ], 201);
+            $this->syncMemberRole($user, $roleId);
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Member added successfully.',
+                'data'    => $this->formatMember($user),
+            ], 201);
+        } catch (Throwable $exception) {
+            DB::rollBack();
+            if ($avatarPath && File::exists(public_path($avatarPath))) {
+                File::delete(public_path($avatarPath));
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to add member. Please try again.',
+            ], 500);
+        }
     }
 
-    /**
-     * Show single member details
-     */
     public function show($id): JsonResponse
     {
         $user = User::findOrFail($id);
@@ -112,9 +122,6 @@ class MemberController extends Controller
         ]);
     }
 
-    /**
-     * Update an existing member
-     */
     public function update(Request $request, $id): JsonResponse
     {
         if (!$request->user()->can('user edit')) {
@@ -123,19 +130,22 @@ class MemberController extends Controller
 
         $user = User::findOrFail($id);
 
-        $request->validate([
+        $validated = $request->validate([
             'name'     => 'required|string|max:100',
             'email'    => 'required|email|max:150|unique:users,email,' . $user->id,
-            'phone'    => 'required|string|max:20|unique:users,phone,' . $user->id,
+            'phone'    => 'required|digits:10|unique:users,phone,' . $user->id,
             'role'     => 'required|in:1,2',
             'password' => 'nullable|string|min:6',
             'avatar'   => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'status'   => 'required|in:1,2',
-        ]);
+        ], $this->validationMessages());
+
+        $roleId = (int) $validated['role'];
+        $status = (int) $validated['status'];
 
         // Prevent self-demotion or self-deactivation by the logged-in admin
         if ($request->user()->id === $user->id) {
-            if ((int)$request->input('role') !== 1 || (int)$request->input('status') !== 1) {
+            if ($roleId !== 1 || $status !== 1) {
                 return response()->json([
                     'success' => false,
                     'message' => 'You cannot change your own admin role or deactivate yourself.',
@@ -143,38 +153,53 @@ class MemberController extends Controller
             }
         }
 
-        if ($request->hasFile('avatar')) {
-            if ($user->avatar && File::exists(public_path($user->avatar))) {
-                File::delete(public_path($user->avatar));
+        $newAvatarPath = null;
+        $oldAvatarPath = $user->avatar;
+
+        DB::beginTransaction();
+        try {
+            if ($request->hasFile('avatar')) {
+                $newAvatarPath = $this->uploadAvatar($request);
+                $user->avatar = $newAvatarPath;
             }
-            $user->avatar = $this->uploadAvatar($request);
+
+            $user->name      = trim($validated['name']);
+            $user->email     = trim($validated['email']);
+            $user->phone     = trim($validated['phone']);
+            $user->role      = $roleId;
+            $user->status    = $status;
+            $user->is_active = $status;
+
+            if (!empty($validated['password'])) {
+                $user->password = Hash::make($validated['password']);
+            }
+
+            $user->save();
+            $this->syncMemberRole($user, $roleId);
+            DB::commit();
+
+            if ($newAvatarPath && $oldAvatarPath && File::exists(public_path($oldAvatarPath))) {
+                File::delete(public_path($oldAvatarPath));
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Member details updated successfully.',
+                'data'    => $this->formatMember($user),
+            ]);
+        } catch (Throwable $exception) {
+            DB::rollBack();
+            if ($newAvatarPath && File::exists(public_path($newAvatarPath))) {
+                File::delete(public_path($newAvatarPath));
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update member details. Please try again.',
+            ], 500);
         }
-
-        $roleId = (int)$request->input('role');
-        $user->name      = $request->input('name');
-        $user->email     = $request->input('email');
-        $user->phone     = $request->input('phone');
-        $user->role      = $roleId;
-        $user->status    = (int)$request->input('status');
-        $user->is_active = (int)$request->input('status');
-
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->input('password'));
-        }
-
-        $user->save();
-        $this->syncMemberRole($user, $roleId);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Member details updated successfully.',
-            'data'    => $this->formatMember($user),
-        ]);
     }
 
-    /**
-     * Delete a member
-     */
     public function destroy(Request $request, $id): JsonResponse
     {
         if (!$request->user()->can('user delete')) {
@@ -190,21 +215,31 @@ class MemberController extends Controller
             ], 422);
         }
 
-        if ($user->avatar && File::exists(public_path($user->avatar))) {
-            File::delete(public_path($user->avatar));
+        $avatarPath = $user->avatar;
+
+        DB::beginTransaction();
+        try {
+            $user->delete();
+            DB::commit();
+
+            if ($avatarPath && File::exists(public_path($avatarPath))) {
+                File::delete(public_path($avatarPath));
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Member deleted successfully.',
+            ]);
+        } catch (Throwable $exception) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete member. Please try again.',
+            ], 500);
         }
-
-        $user->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Member deleted successfully.',
-        ]);
     }
 
-    /**
-     * Toggle status (Active / Inactive)
-     */
     public function toggleStatus(Request $request, $id): JsonResponse
     {
         if (!$request->user()->can('user status')) {
@@ -221,15 +256,49 @@ class MemberController extends Controller
         }
 
         $newStatus = ($user->status == 1) ? 2 : 1;
-        $user->status = $newStatus;
-        $user->is_active = $newStatus;
-        $user->save();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Member status updated.',
-            'status'  => $newStatus,
-        ]);
+        DB::beginTransaction();
+        try {
+            $user->status = $newStatus;
+            $user->is_active = $newStatus;
+            $user->save();
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Member status updated.',
+                'status'  => $newStatus,
+            ]);
+        } catch (Throwable $exception) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update member status. Please try again.',
+            ], 500);
+        }
+    }
+
+    private function validationMessages(): array
+    {
+        return [
+            'name.required'     => 'Full name is required.',
+            'email.required'    => 'Email address is required.',
+            'email.email'       => 'Please enter a valid email address.',
+            'email.unique'      => 'This email is already registered with another member.',
+            'phone.required'    => 'Mobile number is required.',
+            'phone.digits'      => 'Mobile number must be exactly 10 digits.',
+            'phone.unique'      => 'This mobile number is already registered with another member.',
+            'password.required' => 'Password is required.',
+            'password.min'      => 'Password must be at least 6 characters.',
+            'role.required'     => 'Role is required.',
+            'role.in'           => 'Please select a valid role.',
+            'status.required'   => 'Status is required.',
+            'status.in'         => 'Please select a valid status.',
+            'avatar.image'      => 'Profile photo must be an image.',
+            'avatar.mimes'      => 'Only PNG, JPG, and JPEG images are allowed.',
+            'avatar.max'        => 'Profile photo size must not exceed 2MB.',
+        ];
     }
 
     private function uploadAvatar(Request $request): ?string

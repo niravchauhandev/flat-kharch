@@ -26,20 +26,6 @@
       <!-- Segmented Tabs (Pool active in Light Blue) -->
       <SectionTabs />
 
-      <!-- Toast / Alert Banner -->
-      <div
-        v-if="banner.message"
-        class="p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-3"
-        :class="banner.type === 'success'
-          ? 'bg-[#DCFCE7] border-emerald-200 text-[#065F46]'
-          : 'bg-rose-50 border-rose-200 text-rose-700'"
-      >
-        <span>{{ banner.message }}</span>
-        <button @click="banner.message = ''" class="opacity-70 hover:opacity-100 cursor-pointer">
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
       <!-- Active Pool Summary KPI Cards -->
       <div v-if="activeSummary" class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <!-- Active Pool Target (Light Green Highlight Card!) -->
@@ -685,6 +671,7 @@ import { ref, computed, onMounted } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import SectionTabs from '@/components/common/SectionTabs.vue';
 import { useAuthStore } from '@/stores/auth';
+import { useToastStore } from '@/stores/toast';
 import apiClient from '@/api/axios';
 import { formatRupee } from '@/utils/format';
 import {
@@ -702,6 +689,7 @@ import {
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
+const toast = useToastStore();
 
 const canAddPool = computed(() => authStore.isAdmin || authStore.user?.permissions?.includes('monthly-pool add'));
 const canEditPool = computed(() => authStore.isAdmin || authStore.user?.permissions?.includes('monthly-pool edit'));
@@ -715,7 +703,6 @@ const months = ref({});
 const defaults = ref({ month: new Date().getMonth() + 1, year: new Date().getFullYear() });
 const pagination = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0 });
 const searchQuery = ref('');
-const banner = ref({ type: 'success', message: '' });
 const modalError = ref('');
 
 const showCreateModal = ref(false);
@@ -762,7 +749,11 @@ const debouncedFetchPools = () => {
 };
 
 const showBanner = (message, type = 'success') => {
-  banner.value = { message, type };
+  if (type === 'error') {
+    toast.error(message);
+  } else {
+    toast.success(message);
+  }
 };
 
 const fetchPools = async (page = 1) => {

@@ -437,6 +437,7 @@ import {
   Users,
   Receipt,
   WalletCards,
+  HandCoins,
   Calculator,
   LogOut,
   Plus,
@@ -460,6 +461,7 @@ const currentMonthYear = new Date().toLocaleString('en-US', { month: 'long', yea
 const sidebarLinks = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/pool', label: 'Monthly Pool', icon: WalletCards, badge: 'Live', badgeType: 'live' },
+  { to: '/cash-advance', label: 'Cash Advances', icon: HandCoins, badge: 'Live', badgeType: 'live' },
   { to: '/members', label: 'Flat Members', icon: Users },
   { to: '/expenses', label: 'Daily Kharch', icon: Receipt, badge: 'Soon', badgeType: 'soon' },
   { to: '/settlements', label: 'Settlement', icon: Calculator, badge: 'Soon', badgeType: 'soon' },

@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white border border-[#E6ECF0] rounded-[18px] p-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.035)] grid grid-cols-3 gap-1">
+  <div class="bg-white border border-[#E6ECF0] rounded-[18px] p-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.035)] grid grid-cols-4 gap-1">
     <router-link
       v-for="tab in tabs"
       :key="tab.to"
@@ -17,13 +17,14 @@
 
 <script setup>
 import { useRoute } from 'vue-router';
-import { LayoutGrid, WalletCards, Users } from 'lucide-vue-next';
+import { LayoutGrid, WalletCards, HandCoins, Users } from 'lucide-vue-next';
 
 const route = useRoute();
 
 const tabs = [
   { to: '/dashboard', label: 'Overview', icon: LayoutGrid },
   { to: '/pool', label: 'Pool', icon: WalletCards },
+  { to: '/cash-advance', label: 'Cash', icon: HandCoins },
   { to: '/members', label: 'Members', icon: Users },
 ];
 </script>

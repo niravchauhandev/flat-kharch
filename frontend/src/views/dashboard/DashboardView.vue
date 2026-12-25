@@ -391,6 +391,7 @@ import { ref, computed, onMounted } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import SectionTabs from '@/components/common/SectionTabs.vue';
 import { useAuthStore } from '@/stores/auth';
+import { useToastStore } from '@/stores/toast';
 import apiClient from '@/api/axios';
 import { formatRupee } from '@/utils/format';
 import {
@@ -407,6 +408,7 @@ import {
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
+const toast = useToastStore();
 const loading = ref(true);
 const stats = ref({ active_members: 0, total_members: 0, admin_count: 0, pools_count: 0 });
 const activePool = ref(null);
@@ -519,7 +521,7 @@ const fetchDashboard = async () => {
       membersPreview.value = data.members_preview || [];
     }
   } catch (err) {
-    console.error('Failed to load dashboard:', err);
+    toast.error(err.response?.data?.message || 'Failed to load dashboard.');
   } finally {
     loading.value = false;
   }
