@@ -60,7 +60,19 @@ return [
             'report' => false,
         ],
 
+        'b2' => [
+            'driver' => 'b2',
+            'key_id' => env('B2_KEY_ID'),
+            'application_key' => env('B2_APPLICATION_KEY'),
+            'bucket_id' => env('B2_BUCKET_ID'),
+            'bucket_name' => env('B2_BUCKET_NAME'),
+            'signed_url_ttl' => (int) env('B2_SIGNED_URL_TTL', 3600),
+            'timeout' => (int) env('B2_API_TIMEOUT', 20),
+        ],
+
     ],
+
+    'upload_driver' => env('FILE_STORAGE_DRIVER', 'local'),
 
     /*
     |--------------------------------------------------------------------------

@@ -11,9 +11,6 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    /**
-     * Authenticate user and issue Sanctum token (supports Email OR Phone)
-     */
     public function login(Request $request): JsonResponse
     {
         $request->validate([
@@ -24,20 +21,23 @@ class AuthController extends Controller
         $loginInput = $request->input('login');
         $password = $request->input('password');
 
-        $user = User::where('email', $loginInput)
-            ->orWhere('phone', $loginInput)
+        $user = User::where('status', '!=', 3)
+            ->where(function ($q) use ($loginInput) {
+                $q->where('email', $loginInput)
+                    ->orWhere('phone', $loginInput);
+            })
             ->first();
 
         if (!$user || !Hash::check($password, $user->password)) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Invalid email/phone or password.',
             ], 401);
         }
 
         if ((int)$user->status !== 1 || (int)$user->is_active !== 1) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Your account is deactivated. Please contact Flat Admin.',
             ], 403);
         }
@@ -48,7 +48,7 @@ class AuthController extends Controller
         $token = $user->createToken('Flat_Kharch')->plainTextToken;
 
         return response()->json([
-            'success' => true,
+            'status' => 'success',
             'message' => 'Login successful',
             'data'    => [
                 'token' => $token,
@@ -68,15 +68,12 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Get currently authenticated user details
-     */
     public function user(Request $request): JsonResponse
     {
         $user = $request->user();
 
         return response()->json([
-            'success' => true,
+            'status' => 'success',
             'data'    => [
                 'id'          => $user->id,
                 'name'        => $user->name,
@@ -91,15 +88,12 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Logout and revoke current token
-     */
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([
-            'success' => true,
+            'status' => 'success',
             'message' => 'Logged out successfully.',
         ]);
     }

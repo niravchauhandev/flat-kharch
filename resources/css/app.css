@@ -112,6 +112,29 @@ body {
     scrollbar-width: none;
 }
 
+.fk-modal-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+}
+
+.fk-modal-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.fk-modal-scroll::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px 0;
+}
+
+.fk-modal-scroll::-webkit-scrollbar-thumb {
+    background-color: #CBD5E1;
+    border-radius: 9999px;
+}
+
+.fk-modal-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: #94A3B8;
+}
+
 .fk-fab-halo {
     background: rgba(224, 242, 254, 0.92);
     border: 1px solid rgba(186, 230, 253, 0.9);

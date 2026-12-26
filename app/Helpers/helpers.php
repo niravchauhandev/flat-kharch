@@ -147,6 +147,12 @@ if (!function_exists('get_user_avatar')) {
         if ($avatarPath && Storage::disk('public')->exists($avatarPath)) {
             return asset('storage/' . $avatarPath);
         }
+        if ($avatarPath && app(\App\Services\CloudStorageService::class)->usesBackblaze()) {
+            $cloudUrl = app(\App\Services\CloudStorageService::class)->getFileUrl('backend/upload/userprofile', $avatarPath);
+            if ($cloudUrl !== '') {
+                return $cloudUrl;
+            }
+        }
         $encodedName = urlencode($name);
         return "https://ui-avatars.com/api/?name={$encodedName}&background=0D8ABC&color=fff&rounded=true&bold=true";
     }

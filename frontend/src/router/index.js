@@ -3,7 +3,15 @@ import LoginView from '@/views/auth/LoginView.vue';
 import DashboardView from '@/views/dashboard/DashboardView.vue';
 import MembersView from '@/views/members/MembersView.vue';
 import MonthlyPoolView from '@/views/pool/MonthlyPoolView.vue';
-import ComingSoonView from '@/views/common/ComingSoonView.vue';
+import CashAdvanceView from '@/views/cash-advance/CashAdvanceView.vue';
+import ExpensesView from '@/views/expenses/ExpensesView.vue';
+import MealPollView from '@/views/meal-poll/MealPollView.vue';
+import ChoresView from '@/views/chores/ChoresView.vue';
+import FixedBillsView from '@/views/fixed-bills/FixedBillsView.vue';
+import GroceryView from '@/views/grocery/GroceryView.vue';
+import LeaveView from '@/views/leave/LeaveView.vue';
+import RoomRulesView from '@/views/room-rules/RoomRulesView.vue';
+import ReportsView from '@/views/reports/ReportsView.vue';
 
 const routes = [
     {
@@ -35,28 +43,76 @@ const routes = [
         meta: { requiresAuth: true },
     },
     {
-        path: '/expenses',
-        name: 'expenses',
-        component: ComingSoonView,
-        props: {
-            title: 'Daily Kharch & Expense Split',
-            description: 'Daily expense logging and automated per-head split module is scheduled next.',
-        },
+        path: '/cash-advance',
+        name: 'cash-advance',
+        component: CashAdvanceView,
         meta: { requiresAuth: true },
     },
     {
-        path: '/settlements',
-        name: 'settlements',
-        component: ComingSoonView,
-        props: {
-            title: 'Debt Simplifier & UPI Settlement',
-            description: 'Automated monthly settlement and UPI QR payout module is scheduled next.',
-        },
+        path: '/expenses',
+        name: 'expenses',
+        component: ExpensesView,
         meta: { requiresAuth: true },
+    },
+    {
+        path: '/meal-poll',
+        name: 'meal-poll',
+        component: MealPollView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/chores',
+        name: 'chores',
+        component: ChoresView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/fixed-bills',
+        name: 'fixed-bills',
+        component: FixedBillsView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/grocery',
+        name: 'grocery',
+        component: GroceryView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/inventory',
+        redirect: '/grocery',
+    },
+    {
+        path: '/leave',
+        name: 'leave',
+        component: LeaveView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/leaves',
+        redirect: '/leave',
+    },
+    {
+        path: '/room-rules',
+        name: 'room-rules',
+        component: RoomRulesView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/reports',
+        name: 'reports',
+        component: ReportsView,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: '/report',
+        redirect: '/reports',
     },
     // Legacy URL redirects
     { path: '/user', redirect: '/members' },
     { path: '/monthly-pool', redirect: '/pool' },
+    { path: '/cash-advances', redirect: '/cash-advance' },
+    { path: '/expense', redirect: '/expenses' },
     { path: '/spa', redirect: '/dashboard' },
     { path: '/spa/:pathMatch(.*)*', redirect: (to) => `/${Array.isArray(to.params.pathMatch) ? to.params.pathMatch.join('/') : (to.params.pathMatch || 'dashboard')}` },
     {

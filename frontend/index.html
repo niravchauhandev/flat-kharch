@@ -13,16 +13,9 @@
         <meta name="theme-color" content="#F5F7F8" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta
-            name="apple-mobile-web-app-status-bar-style"
-            content="default"
-        />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Flat-Kharch" />
-        <link
-            rel="icon"
-            type="image/png"
-            href="/flat-kharch-icon.png"
-        />
+        <link rel="icon" type="image/png" href="/flat-kharch-icon.png" />
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/pwa-icons/icon-192x192.png" />
 
@@ -40,27 +33,5 @@
         <div id="app"></div>
 
         <script type="module" src="/src/app.js"></script>
-
-        <!-- Register Service Worker for PWA -->
-        <script>
-            if ("serviceWorker" in navigator) {
-                window.addEventListener("load", () => {
-                    navigator.serviceWorker
-                        .register("/sw.js")
-                        .then((reg) =>
-                            console.log(
-                                "Flat-Kharch PWA Service Worker registered:",
-                                reg.scope,
-                            ),
-                        )
-                        .catch((err) =>
-                            console.log(
-                                "Service Worker registration failed:",
-                                err,
-                            ),
-                        );
-                });
-            }
-        </script>
     </body>
 </html>
