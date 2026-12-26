@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +10,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CashAdvance extends Model
 {
     use HasFactory;
+
+    public const STATUS_ACTIVE = 1;
+    public const STATUS_INACTIVE = 2;
+    public const STATUS_DELETED = 3;
+
+    public const ADVANCE_STATUS_ISSUED = 1;
+    public const ADVANCE_STATUS_PARTIALLY_SETTLED = 2;
+    public const ADVANCE_STATUS_FULLY_SETTLED = 3;
 
     protected $table = 'cash_advances';
 
@@ -30,6 +39,46 @@ class CashAdvance extends Model
         'added_by',
         'updated_by',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (CashAdvance $advance) {
+            if (empty($advance->advance_code)) {
+                $issuedDate = $advance->issued_date
+                    ? Carbon::parse($advance->issued_date)
+                    : Carbon::now();
+                $advance->advance_code = self::generateUniqueAdvanceCode($issuedDate);
+            }
+        });
+    }
+
+    public static function generateUniqueAdvanceCode(?Carbon $issuedDate = null): string
+    {
+        $date = $issuedDate ?? Carbon::now();
+        $prefix = 'ADV-' . $date->format('Y-m') . '-';
+
+        $existingCodes = self::where('advance_code', 'like', "{$prefix}%")
+            ->pluck('advance_code');
+
+        $maxSequence = 0;
+        foreach ($existingCodes as $advanceCode) {
+            $segments = explode('-', $advanceCode);
+            $sequence = (int) end($segments);
+            if ($sequence > $maxSequence) {
+                $maxSequence = $sequence;
+            }
+        }
+
+        $nextNumber = $maxSequence + 1;
+        $candidateCode = $prefix . str_pad((string) $nextNumber, 2, '0', STR_PAD_LEFT);
+
+        while (self::where('advance_code', $candidateCode)->exists()) {
+            $nextNumber++;
+            $candidateCode = $prefix . str_pad((string) $nextNumber, 2, '0', STR_PAD_LEFT);
+        }
+
+        return $candidateCode;
+    }
 
     protected function casts(): array
     {
@@ -77,40 +126,40 @@ class CashAdvance extends Model
 
     public function scopeActive($query)
     {
-        return $query->where('status', 1);
+        return $query->where('status', self::STATUS_ACTIVE);
     }
 
     public function isIssued(): bool
     {
-        return (int) $this->advance_status === 1;
+        return (int) $this->advance_status === self::ADVANCE_STATUS_ISSUED;
     }
 
     public function isPartiallySettled(): bool
     {
-        return (int) $this->advance_status === 2;
+        return (int) $this->advance_status === self::ADVANCE_STATUS_PARTIALLY_SETTLED;
     }
 
     public function isSettled(): bool
     {
-        return (int) $this->advance_status === 3;
+        return (int) $this->advance_status === self::ADVANCE_STATUS_FULLY_SETTLED;
     }
 
     public function getAdvanceStatusLabelAttribute(): string
     {
         return match ((int) $this->advance_status) {
-            1       => 'Issued',
-            2       => 'Partially Settled',
-            3       => 'Fully Settled',
-            default => '-',
+            self::ADVANCE_STATUS_ISSUED            => 'Issued',
+            self::ADVANCE_STATUS_PARTIALLY_SETTLED => 'Partially Settled',
+            self::ADVANCE_STATUS_FULLY_SETTLED     => 'Fully Settled',
+            default                                => '-',
         };
     }
 
     public function getRemainingToAccountAttribute(): float
     {
-        $unaccounted = (float) $this->advance_amount
+        $unaccountedAmount = (float) $this->advance_amount
             - (float) $this->settled_spend_amount
             - (float) $this->unspent_returned_amount;
 
-        return max(0.00, round($unaccounted, 2));
+        return max(0.00, round($unaccountedAmount, 2));
     }
 }

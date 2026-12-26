@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CashAdvance;
+use App\Models\Expense;
 use App\Models\MonthlyPool;
 use App\Models\User;
 use Carbon\Carbon;
@@ -10,6 +11,7 @@ use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class CashAdvanceService
 {
@@ -21,9 +23,9 @@ class CashAdvanceService
         $monthlyPoolId = (int) ($filters['monthly_pool_id'] ?? 0);
 
         $query = CashAdvance::with(['user', 'monthlyPool', 'approver'])
-            ->where('status', '!=', 3);
+            ->where('status', '!=', CashAdvance::STATUS_DELETED);
 
-        if ($advanceStatus >= 1 && $advanceStatus <= 3) {
+        if ($advanceStatus >= CashAdvance::ADVANCE_STATUS_ISSUED && $advanceStatus <= CashAdvance::ADVANCE_STATUS_FULLY_SETTLED) {
             $query->where('advance_status', $advanceStatus);
         }
 
@@ -48,7 +50,7 @@ class CashAdvanceService
     public function findAdvanceById(int $advanceId): ?CashAdvance
     {
         return CashAdvance::with(['user', 'monthlyPool', 'approver'])
-            ->where('status', '!=', 3)
+            ->where('status', '!=', CashAdvance::STATUS_DELETED)
             ->find($advanceId);
     }
 
@@ -62,29 +64,9 @@ class CashAdvanceService
 
     public function getAvailablePools(): Collection
     {
-        return MonthlyPool::where('status', '!=', 3)
+        return MonthlyPool::where('status', 1)
             ->orderByDesc('id')
             ->get(['id', 'pool_code', 'target_month', 'target_year', 'pool_status']);
-    }
-
-    public function generateAdvanceCode(Carbon $issuedDate): string
-    {
-        $prefix = 'ADV-' . $issuedDate->format('Y-m');
-
-        $existingCodes = CashAdvance::where('advance_code', 'like', "{$prefix}-%")
-            ->pluck('advance_code');
-
-        $maxSequence = 0;
-        foreach ($existingCodes as $code) {
-            $parts = explode('-', $code);
-            $sequence = (int) end($parts);
-            if ($sequence > $maxSequence) {
-                $maxSequence = $sequence;
-            }
-        }
-
-        $nextSequence = str_pad((string) ($maxSequence + 1), 2, '0', STR_PAD_LEFT);
-        return "{$prefix}-{$nextSequence}";
     }
 
     public function issueAdvance(array $data, int $actorUserId): CashAdvance
@@ -114,7 +96,7 @@ class CashAdvanceService
         }
 
         if ($monthlyPoolId !== null) {
-            $pool = MonthlyPool::where('status', '!=', 3)->find($monthlyPoolId);
+            $pool = MonthlyPool::where('status', 1)->find($monthlyPoolId);
             if (!$pool) {
                 throw new Exception('Selected monthly pool cycle was not found.');
             }
@@ -123,7 +105,6 @@ class CashAdvanceService
         DB::beginTransaction();
         try {
             $advance = CashAdvance::create([
-                'advance_code'            => $this->generateAdvanceCode($issuedDate),
                 'user_id'                 => $member->id,
                 'monthly_pool_id'         => $monthlyPoolId,
                 'advance_amount'          => $advanceAmount,
@@ -133,17 +114,17 @@ class CashAdvanceService
                 'unspent_returned_amount' => 0.00,
                 'reimbursement_due'       => 0.00,
                 'settled_date'            => null,
-                'advance_status'          => 1,
+                'advance_status'          => CashAdvance::ADVANCE_STATUS_ISSUED,
                 'approved_by'             => $actorUserId,
                 'notes'                   => $notes,
-                'status'                  => 1,
+                'status'                  => CashAdvance::STATUS_ACTIVE,
                 'added_by'                => $actorUserId,
                 'updated_by'              => $actorUserId,
             ]);
 
             DB::commit();
             return $advance->load(['user', 'monthlyPool', 'approver']);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::rollBack();
             throw $exception;
         }
@@ -153,7 +134,7 @@ class CashAdvanceService
     {
         DB::beginTransaction();
         try {
-            $advance = CashAdvance::where('status', '!=', 3)->findOrFail($advanceId);
+            $advance = CashAdvance::where('status', '!=', CashAdvance::STATUS_DELETED)->findOrFail($advanceId);
 
             $memberId = isset($data['user_id']) ? (int) $data['user_id'] : (int) $advance->user_id;
             $advanceAmount = isset($data['advance_amount'])
@@ -188,7 +169,7 @@ class CashAdvanceService
             }
 
             if ($monthlyPoolId !== null && $monthlyPoolId !== $advance->monthly_pool_id) {
-                $pool = MonthlyPool::where('status', '!=', 3)->find($monthlyPoolId);
+                $pool = MonthlyPool::where('status', 1)->find($monthlyPoolId);
                 if (!$pool) {
                     throw new Exception('Selected monthly pool cycle was not found.');
                 }
@@ -215,7 +196,7 @@ class CashAdvanceService
 
             DB::commit();
             return $advance->fresh(['user', 'monthlyPool', 'approver']);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::rollBack();
             throw $exception;
         }
@@ -225,7 +206,7 @@ class CashAdvanceService
     {
         DB::beginTransaction();
         try {
-            $advance = CashAdvance::where('status', '!=', 3)->findOrFail($advanceId);
+            $advance = CashAdvance::where('status', '!=', CashAdvance::STATUS_DELETED)->findOrFail($advanceId);
 
             $spendAmount = round((float) ($data['settled_spend_amount'] ?? 0), 2);
             $returnedAmount = round((float) ($data['unspent_returned_amount'] ?? 0), 2);
@@ -241,14 +222,14 @@ class CashAdvanceService
             }
 
             $advanceAmount = (float) $advance->advance_amount;
-            $expectedReturn = max(0.00, round($advanceAmount - $spendAmount, 2));
+            $expectedReturnedAmount = max(0.00, round($advanceAmount - $spendAmount, 2));
 
             if ($spendAmount >= $advanceAmount && $returnedAmount > 0) {
                 throw new Exception('Returned cash must be zero when actual spend covers or exceeds the advance.');
             }
 
-            if ($spendAmount < $advanceAmount && $returnedAmount > $expectedReturn) {
-                throw new Exception('Returned cash cannot exceed the unspent balance of ₹' . number_format($expectedReturn, 2) . '.');
+            if ($spendAmount < $advanceAmount && $returnedAmount > $expectedReturnedAmount) {
+                throw new Exception('Returned cash cannot exceed the unspent balance of ₹' . number_format($expectedReturnedAmount, 2) . '.');
             }
 
             $reconciliation = $this->calculateReconciliation($advanceAmount, $spendAmount, $returnedAmount);
@@ -257,7 +238,7 @@ class CashAdvanceService
                 'settled_spend_amount'    => $spendAmount,
                 'unspent_returned_amount' => $reconciliation['unspent_returned_amount'],
                 'reimbursement_due'       => $reconciliation['reimbursement_due'],
-                'settled_date'            => $reconciliation['advance_status'] === 1 ? null : $settledDate,
+                'settled_date'            => $reconciliation['advance_status'] === CashAdvance::ADVANCE_STATUS_ISSUED ? null : $settledDate,
                 'advance_status'          => $reconciliation['advance_status'],
                 'notes'                   => $notes,
                 'updated_by'              => $actorUserId,
@@ -265,7 +246,7 @@ class CashAdvanceService
 
             DB::commit();
             return $advance->fresh(['user', 'monthlyPool', 'approver']);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::rollBack();
             throw $exception;
         }
@@ -275,23 +256,55 @@ class CashAdvanceService
     {
         DB::beginTransaction();
         try {
-            $advance = CashAdvance::where('status', '!=', 3)->findOrFail($advanceId);
+            $advance = CashAdvance::where('status', '!=', CashAdvance::STATUS_DELETED)->findOrFail($advanceId);
             $advance->update([
-                'status'     => 3,
+                'status'     => CashAdvance::STATUS_DELETED,
                 'updated_by' => $actorUserId,
             ]);
 
             DB::commit();
             return true;
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::rollBack();
             throw $exception;
         }
     }
 
+    public function syncFromLinkedExpenses(int $cashAdvanceId, int $actorUserId): ?CashAdvance
+    {
+        $advance = CashAdvance::where('status', CashAdvance::STATUS_ACTIVE)->find($cashAdvanceId);
+        if (!$advance) {
+            return null;
+        }
+
+        $linkedSpendAmount = round((float) Expense::where('cash_advance_id', $advance->id)
+            ->where('payment_source', Expense::PAYMENT_SOURCE_CASH_ADVANCE)
+            ->where('status', Expense::STATUS_ACTIVE)
+            ->sum('total_amount'), 2);
+
+        $advanceAmount = (float) $advance->advance_amount;
+        $currentReturnedAmount = (float) $advance->unspent_returned_amount;
+        $reconciliation = $this->calculateReconciliation($advanceAmount, $linkedSpendAmount, $currentReturnedAmount);
+
+        $settledDate = $reconciliation['advance_status'] === CashAdvance::ADVANCE_STATUS_ISSUED
+            ? null
+            : ($advance->settled_date?->format('Y-m-d') ?? Carbon::now()->toDateString());
+
+        $advance->update([
+            'settled_spend_amount'    => $linkedSpendAmount,
+            'unspent_returned_amount' => $reconciliation['unspent_returned_amount'],
+            'reimbursement_due'       => $reconciliation['reimbursement_due'],
+            'settled_date'            => $settledDate,
+            'advance_status'          => $reconciliation['advance_status'],
+            'updated_by'              => $actorUserId,
+        ]);
+
+        return $advance->fresh(['user', 'monthlyPool', 'approver']);
+    }
+
     public function getDrawerSummary(?int $poolId = null): array
     {
-        $query = CashAdvance::where('status', 1);
+        $query = CashAdvance::where('status', CashAdvance::STATUS_ACTIVE);
         if ($poolId !== null) {
             $query->where('monthly_pool_id', $poolId);
         }
@@ -307,7 +320,7 @@ class CashAdvanceService
         $openAdvancesCount = 0;
 
         foreach ($records as $record) {
-            if ((int) $record->advance_status !== 3) {
+            if ((int) $record->advance_status !== CashAdvance::ADVANCE_STATUS_FULLY_SETTLED) {
                 $openAdvancesCount++;
             }
             $pendingWithMembers += $record->remaining_to_account;
@@ -330,23 +343,23 @@ class CashAdvanceService
             return [
                 'unspent_returned_amount' => 0.00,
                 'reimbursement_due'       => round(max(0.00, $spendAmount - $advanceAmount), 2),
-                'advance_status'          => 3,
+                'advance_status'          => CashAdvance::ADVANCE_STATUS_FULLY_SETTLED,
             ];
         }
 
-        $cappedReturned = min($returnedAmount, round($advanceAmount - $spendAmount, 2));
-        $totalAccounted = round($spendAmount + $cappedReturned, 2);
+        $cappedReturnedAmount = min($returnedAmount, round($advanceAmount - $spendAmount, 2));
+        $totalAccountedAmount = round($spendAmount + $cappedReturnedAmount, 2);
 
-        if ($totalAccounted >= $advanceAmount) {
-            $advanceStatus = 3;
-        } elseif ($totalAccounted > 0) {
-            $advanceStatus = 2;
+        if ($totalAccountedAmount >= $advanceAmount) {
+            $advanceStatus = CashAdvance::ADVANCE_STATUS_FULLY_SETTLED;
+        } elseif ($totalAccountedAmount > 0) {
+            $advanceStatus = CashAdvance::ADVANCE_STATUS_PARTIALLY_SETTLED;
         } else {
-            $advanceStatus = 1;
+            $advanceStatus = CashAdvance::ADVANCE_STATUS_ISSUED;
         }
 
         return [
-            'unspent_returned_amount' => round($cappedReturned, 2),
+            'unspent_returned_amount' => round($cappedReturnedAmount, 2),
             'reimbursement_due'       => 0.00,
             'advance_status'          => $advanceStatus,
         ];

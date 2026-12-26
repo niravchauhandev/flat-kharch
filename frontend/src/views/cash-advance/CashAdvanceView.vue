@@ -22,8 +22,6 @@
         </button>
       </div>
 
-      <SectionTabs />
-
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <div class="fk-card-green rounded-[20px] p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-[#065F46]">
@@ -120,7 +118,7 @@
               v-model="searchQuery"
               @input="debouncedFetchAdvances"
               type="text"
-              placeholder="Search..."
+              placeholder="Search code, flatmate, purpose, notes"
               class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F5F7F8] border border-[#E6ECF0] text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition"
             />
           </div>
@@ -426,6 +424,7 @@
               </label>
               <select
                 v-model="advanceForm.monthly_pool_id"
+                @change="clearFieldError('monthly_pool_id')"
                 class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F7F8] border border-[#E6ECF0] text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white"
               >
                 <option value="">-</option>
@@ -433,6 +432,7 @@
                   {{ pool.pool_code }} ({{ pool.month_name }} {{ pool.target_year }})
                 </option>
               </select>
+              <p v-if="fieldErrors.monthly_pool_id" class="text-[11px] font-semibold text-rose-600 mt-1">{{ fieldErrors.monthly_pool_id }}</p>
             </div>
 
             <div>
@@ -441,9 +441,11 @@
               </label>
               <textarea
                 v-model="advanceForm.notes"
+                @input="clearFieldError('notes')"
                 rows="2"
                 class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F7F8] border border-[#E6ECF0] text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white resize-none"
               ></textarea>
+              <p v-if="fieldErrors.notes" class="text-[11px] font-semibold text-rose-600 mt-1">{{ fieldErrors.notes }}</p>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-2">
@@ -584,9 +586,11 @@
               </label>
               <textarea
                 v-model="settleForm.notes"
+                @input="clearFieldError('notes')"
                 rows="2"
                 class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F7F8] border border-[#E6ECF0] text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white resize-none"
               ></textarea>
+              <p v-if="fieldErrors.notes" class="text-[11px] font-semibold text-rose-600 mt-1">{{ fieldErrors.notes }}</p>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-2">
@@ -653,7 +657,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
-import SectionTabs from '@/components/common/SectionTabs.vue';
 import apiClient from '@/api/axios';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
@@ -810,17 +813,15 @@ const debouncedFetchAdvances = () => {
 const fetchAdvances = async (page = 1) => {
   loading.value = true;
   try {
-    const response = await apiClient.get('/cash-advances', {
-      params: {
+    const response = await apiClient.post('/cash-advances', {
         page,
         per_page: pagination.value.per_page,
         search: searchQuery.value,
         advance_status: Number(statusFilter.value) || undefined,
         monthly_pool_id: Number(poolFilter.value) || undefined,
-      },
-    });
+      });
 
-    if (response.data?.success) {
+    if (response.data?.status === 'success') {
       const payload = response.data.data;
       advances.value = payload.advances;
       summary.value = payload.summary;
@@ -900,10 +901,10 @@ const submitAdvanceForm = async () => {
 
   try {
     const response = isEditing.value
-      ? await apiClient.put(`/cash-advances/${advanceForm.value.id}`, payload)
-      : await apiClient.post('/cash-advances', payload);
+      ? await apiClient.post(`/cash-advances/update/${advanceForm.value.id}`, payload)
+      : await apiClient.post('/cash-advances/store', payload);
 
-    if (response.data?.success) {
+    if (response.data?.status === 'success') {
       closeFormModal();
       showBanner(response.data.message);
       await fetchAdvances(isEditing.value ? pagination.value.current_page : 1);
@@ -991,7 +992,7 @@ const submitSettleForm = async () => {
       notes: String(settleForm.value.notes || '').trim() || null,
     });
 
-    if (response.data?.success) {
+    if (response.data?.status === 'success') {
       closeSettleModal();
       showBanner(response.data.message);
       await fetchAdvances(pagination.value.current_page);
@@ -1025,8 +1026,8 @@ const confirmDeleteAdvance = async () => {
   if (!deleteTarget.value) return;
   submitting.value = true;
   try {
-    const response = await apiClient.delete(`/cash-advances/${deleteTarget.value.id}`);
-    if (response.data?.success) {
+    const response = await apiClient.post(`/cash-advances/delete/${deleteTarget.value.id}`);
+    if (response.data?.status === 'success') {
       closeDeleteModal();
       showBanner(response.data.message);
       const nextPage = advances.value.length === 1 && pagination.value.current_page > 1

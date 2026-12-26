@@ -8,6 +8,7 @@ use App\Models\MonthlyPool;
 use App\Models\User;
 use App\Services\CashAdvanceService;
 use Exception;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,7 +21,7 @@ class CashAdvanceController extends Controller
         $user = $request->user();
         if (!$user || !$user->can('cash-advance list')) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Unauthorized access.',
             ], 403);
         }
@@ -59,7 +60,8 @@ class CashAdvanceController extends Controller
             ->values();
 
         return response()->json([
-            'success' => true,
+            'status' => 'success',
+            'message' => 'Cash advances retrieved successfully.',
             'data'    => [
                 'advances'   => $advances,
                 'summary'    => $summary,
@@ -82,7 +84,7 @@ class CashAdvanceController extends Controller
         $user = $request->user();
         if (!$user || !$user->can('cash-advance add')) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Unauthorized access.',
             ], 403);
         }
@@ -90,7 +92,7 @@ class CashAdvanceController extends Controller
         $validated = $request->validate([
             'user_id'         => 'required|integer|exists:users,id',
             'monthly_pool_id' => 'nullable|integer|exists:monthly_pools,id',
-            'advance_amount'  => 'required|numeric|min:0.01',
+            'advance_amount'  => 'required|numeric|min:0.01|max:99999999.99',
             'purpose'         => 'required|string|max:255',
             'issued_date'     => 'required|date',
             'notes'           => 'nullable|string|max:1000',
@@ -100,13 +102,13 @@ class CashAdvanceController extends Controller
             $advance = $this->cashAdvanceService->issueAdvance($validated, (int) $user->id);
 
             return response()->json([
-                'success' => true,
+                'status' => 'success',
                 'message' => 'Cash advance issued successfully.',
                 'data'    => $this->formatAdvance($advance),
             ], 201);
         } catch (Exception $exception) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => $exception->getMessage(),
             ], 422);
         }
@@ -117,7 +119,7 @@ class CashAdvanceController extends Controller
         $user = $request->user();
         if (!$user || !$user->can('cash-advance list')) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Unauthorized access.',
             ], 403);
         }
@@ -126,13 +128,14 @@ class CashAdvanceController extends Controller
 
         if (!$advance) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Cash advance record not found.',
             ], 404);
         }
 
         return response()->json([
-            'success' => true,
+            'status' => 'success',
+            'message' => 'Cash advance retrieved successfully.',
             'data'    => $this->formatAdvance($advance),
         ]);
     }
@@ -142,7 +145,7 @@ class CashAdvanceController extends Controller
         $user = $request->user();
         if (!$user || !$user->can('cash-advance edit')) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Unauthorized access.',
             ], 403);
         }
@@ -150,7 +153,7 @@ class CashAdvanceController extends Controller
         $validated = $request->validate([
             'user_id'         => 'required|integer|exists:users,id',
             'monthly_pool_id' => 'nullable|integer|exists:monthly_pools,id',
-            'advance_amount'  => 'required|numeric|min:0.01',
+            'advance_amount'  => 'required|numeric|min:0.01|max:99999999.99',
             'purpose'         => 'required|string|max:255',
             'issued_date'     => 'required|date',
             'notes'           => 'nullable|string|max:1000',
@@ -160,13 +163,18 @@ class CashAdvanceController extends Controller
             $advance = $this->cashAdvanceService->updateAdvance($id, $validated, (int) $user->id);
 
             return response()->json([
-                'success' => true,
+                'status' => 'success',
                 'message' => 'Cash advance updated successfully.',
                 'data'    => $this->formatAdvance($advance),
             ]);
+        } catch (ModelNotFoundException) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Cash advance record not found.',
+            ], 404);
         } catch (Exception $exception) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => $exception->getMessage(),
             ], 422);
         }
@@ -177,14 +185,14 @@ class CashAdvanceController extends Controller
         $user = $request->user();
         if (!$user || !$user->can('cash-advance edit')) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Unauthorized access.',
             ], 403);
         }
 
         $validated = $request->validate([
-            'settled_spend_amount'    => 'required|numeric|min:0',
-            'unspent_returned_amount' => 'required|numeric|min:0',
+            'settled_spend_amount'    => 'required|numeric|min:0|max:99999999.99',
+            'unspent_returned_amount' => 'required|numeric|min:0|max:99999999.99',
             'settled_date'            => 'required|date',
             'notes'                   => 'nullable|string|max:1000',
         ]);
@@ -193,13 +201,18 @@ class CashAdvanceController extends Controller
             $advance = $this->cashAdvanceService->settleAdvance($id, $validated, (int) $user->id);
 
             return response()->json([
-                'success' => true,
+                'status' => 'success',
                 'message' => 'Cash advance settlement saved successfully.',
                 'data'    => $this->formatAdvance($advance),
             ]);
+        } catch (ModelNotFoundException) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Cash advance record not found.',
+            ], 404);
         } catch (Exception $exception) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => $exception->getMessage(),
             ], 422);
         }
@@ -210,7 +223,7 @@ class CashAdvanceController extends Controller
         $user = $request->user();
         if (!$user || !$user->can('cash-advance delete')) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => 'Unauthorized access.',
             ], 403);
         }
@@ -219,12 +232,17 @@ class CashAdvanceController extends Controller
             $this->cashAdvanceService->deleteAdvance($id, (int) $user->id);
 
             return response()->json([
-                'success' => true,
+                'status' => 'success',
                 'message' => 'Cash advance deleted successfully.',
             ]);
+        } catch (ModelNotFoundException) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Cash advance record not found.',
+            ], 404);
         } catch (Exception $exception) {
             return response()->json([
-                'success' => false,
+                'status' => 'error',
                 'message' => $exception->getMessage(),
             ], 422);
         }
