@@ -21,7 +21,7 @@ class PermissionSeeder extends Seeder
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         // 1. Execute SQL file if exists
-        $sqlPath = database_path('sql/permission_data.sql');
+        $sqlPath = database_path('seeder_data/permission_data.sql');
         if (File::exists($sqlPath)) {
             $sql = File::get($sqlPath);
             DB::unprepared($sql);
@@ -40,12 +40,19 @@ class PermissionSeeder extends Seeder
             'dashboard view',
             'expense list',
             'expense add',
+            'meal-poll list',
+            'meal-poll add',
+            'chore list',
+            'chore add',
+            'fixed-bill list',
             'monthly-pool list',
             'cash-advance list',
             'grocery list',
             'grocery add',
             'leave list',
             'leave add',
+            'room-rule list',
+            'room-rule add',
             'settlement list',
             'report list',
         ];

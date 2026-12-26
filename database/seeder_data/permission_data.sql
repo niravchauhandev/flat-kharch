@@ -25,11 +25,29 @@ INSERT INTO `permissions` (`name`, `guard_name`, `created_at`, `updated_at`) VAL
 ('cash-advance edit', 'web', NOW(), NOW()),
 ('cash-advance delete', 'web', NOW(), NOW()),
 
--- Expenses / Daily Kharch
+-- Daily Expenses
 ('expense list', 'web', NOW(), NOW()),
 ('expense add', 'web', NOW(), NOW()),
 ('expense edit', 'web', NOW(), NOW()),
 ('expense delete', 'web', NOW(), NOW()),
+
+-- Live Meal & Tiffin Poll
+('meal-poll list', 'web', NOW(), NOW()),
+('meal-poll add', 'web', NOW(), NOW()),
+('meal-poll edit', 'web', NOW(), NOW()),
+('meal-poll delete', 'web', NOW(), NOW()),
+
+-- Chore Wheel & Auto-Fine
+('chore list', 'web', NOW(), NOW()),
+('chore add', 'web', NOW(), NOW()),
+('chore edit', 'web', NOW(), NOW()),
+('chore delete', 'web', NOW(), NOW()),
+
+-- Fixed Bills & Rent Manager
+('fixed-bill list', 'web', NOW(), NOW()),
+('fixed-bill add', 'web', NOW(), NOW()),
+('fixed-bill edit', 'web', NOW(), NOW()),
+('fixed-bill delete', 'web', NOW(), NOW()),
 
 -- Grocery & Supplies
 ('grocery list', 'web', NOW(), NOW()),
@@ -42,6 +60,12 @@ INSERT INTO `permissions` (`name`, `guard_name`, `created_at`, `updated_at`) VAL
 ('leave add', 'web', NOW(), NOW()),
 ('leave edit', 'web', NOW(), NOW()),
 ('leave delete', 'web', NOW(), NOW()),
+
+-- Room Rules
+('room-rule list', 'web', NOW(), NOW()),
+('room-rule add', 'web', NOW(), NOW()),
+('room-rule edit', 'web', NOW(), NOW()),
+('room-rule delete', 'web', NOW(), NOW()),
 
 -- Settlement & Reconciliation
 ('settlement list', 'web', NOW(), NOW()),
