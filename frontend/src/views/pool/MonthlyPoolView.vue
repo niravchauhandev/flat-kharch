@@ -23,9 +23,6 @@
         </button>
       </div>
 
-      <!-- Segmented Tabs (Pool active in Light Blue) -->
-      <SectionTabs />
-
       <!-- Active Pool Summary KPI Cards -->
       <div v-if="activeSummary" class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <!-- Active Pool Target (Light Green Highlight Card!) -->
@@ -115,13 +112,13 @@
             </p>
           </div>
 
-          <div class="relative w-full sm:w-64">
+          <div class="relative w-full sm:w-64 sm:ml-auto">
             <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               v-model="searchQuery"
               @input="debouncedFetchPools"
               type="text"
-              placeholder="Search code or year..."
+              placeholder="Search..."
               class="w-full pl-10 pr-4 py-2.5 fk-input text-xs"
             />
           </div>
@@ -181,6 +178,14 @@
                 >
                   <Users class="w-3.5 h-3.5" />
                   <span>Ledger</span>
+                </button>
+                <button
+                  v-if="canEditPool && pool.pool_status === 1"
+                  @click="openClosePoolModal(pool)"
+                  class="p-2 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 cursor-pointer"
+                  aria-label="Close and Rollover Pool"
+                >
+                  <ArrowRightLeft class="w-4 h-4" />
                 </button>
                 <button
                   v-if="canEditPool"
@@ -256,6 +261,14 @@
                         <Users class="w-3.5 h-3.5" />
                       </button>
                       <button
+                        v-if="canEditPool && pool.pool_status === 1"
+                        @click="openClosePoolModal(pool)"
+                        title="Close & Rollover Surplus"
+                        class="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-600 transition cursor-pointer"
+                      >
+                        <ArrowRightLeft class="w-3.5 h-3.5" />
+                      </button>
+                      <button
                         v-if="canEditPool"
                         @click="openEditModal(pool)"
                         title="Edit Pool"
@@ -281,10 +294,14 @@
 
         <!-- Pagination -->
         <div
-          v-if="pagination.last_page > 1"
-          class="px-4 sm:px-5 py-3.5 border-t border-[#E6ECF0] flex items-center justify-between text-xs text-slate-500"
+          v-if="pagination.total > 0"
+          class="px-4 sm:px-5 py-3.5 border-t border-[#E6ECF0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500"
         >
-          <span>Page <strong class="text-slate-800">{{ pagination.current_page }}</strong> of {{ pagination.last_page }}</span>
+          <span>
+            Showing <strong class="text-slate-800">{{ pagination.from || 0 }}</strong> to
+            <strong class="text-slate-800">{{ pagination.to || 0 }}</strong> of
+            <strong class="text-slate-800">{{ pagination.total }}</strong> results
+          </span>
           <div class="flex items-center gap-2">
             <button
               :disabled="pagination.current_page <= 1"
@@ -293,6 +310,7 @@
             >
               Prev
             </button>
+            <span class="px-2 font-semibold text-slate-700">{{ pagination.current_page }} / {{ pagination.last_page }}</span>
             <button
               :disabled="pagination.current_page >= pagination.last_page"
               @click="fetchPools(pagination.current_page + 1)"
@@ -324,18 +342,18 @@
           <form @submit.prevent="createPool" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Target Month</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Target Month <span class="text-rose-600">*</span></label>
                 <select v-model.number="createForm.target_month" required class="w-full px-3.5 py-2.5 fk-input text-xs">
                   <option v-for="(name, num) in months" :key="num" :value="Number(num)">{{ name }}</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Target Year</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Target Year <span class="text-rose-600">*</span></label>
                 <input v-model.number="createForm.target_year" type="number" min="2020" max="2099" required class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Amount Per Member (₹)</label>
-                <input v-model.number="createForm.target_amount_per_member" type="number" min="1" step="1" required placeholder="5000" class="w-full px-3.5 py-2.5 fk-input text-xs" />
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Amount Per Member (₹) <span class="text-rose-600">*</span></label>
+                <input v-model.number="createForm.target_amount_per_member" type="number" min="1" step="1" required class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Opening Rollover (₹)</label>
@@ -347,9 +365,9 @@
               <textarea v-model="createForm.notes" rows="2" class="w-full px-3.5 py-2.5 fk-input text-xs"></textarea>
             </div>
             <div class="pt-2 flex justify-end gap-2.5">
-              <button type="button" @click="showCreateModal = false" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
+              <button type="button" @click="closeModals" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
               <button type="submit" :disabled="submitting" class="px-5 py-2.5 rounded-2xl fk-btn-blue font-bold text-xs disabled:opacity-50 cursor-pointer">
-                {{ submitting ? 'Creating...' : 'Create Pool Cycle' }}
+                {{ submitting ? 'Please wait...' : 'Create Pool Cycle' }}
               </button>
             </div>
           </form>
@@ -384,7 +402,7 @@
                 <input :value="editForm.period" readonly class="w-full px-3.5 py-2.5 rounded-[14px] bg-slate-100 border border-[#E6ECF0] text-slate-500 text-xs" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Amount Per Member (₹)</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Amount Per Member (₹) <span class="text-rose-600">*</span></label>
                 <input v-model.number="editForm.target_amount_per_member" type="number" min="1" step="1" required class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
               <div>
@@ -392,7 +410,7 @@
                 <input v-model.number="editForm.opening_balance" type="number" min="0" step="0.01" class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Cycle Status</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Cycle Status <span class="text-rose-600">*</span></label>
                 <select v-model.number="editForm.pool_status" required class="w-full px-3.5 py-2.5 fk-input text-xs">
                   <option :value="1">Ongoing</option>
                   <option :value="2">Settled and Closed</option>
@@ -404,9 +422,9 @@
               <textarea v-model="editForm.notes" rows="2" class="w-full px-3.5 py-2.5 fk-input text-xs"></textarea>
             </div>
             <div class="pt-2 flex justify-end gap-2.5">
-              <button type="button" @click="showEditModal = false" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
+              <button type="button" @click="closeModals" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
               <button type="submit" :disabled="submitting" class="px-5 py-2.5 rounded-2xl fk-btn-blue font-bold text-xs disabled:opacity-50 cursor-pointer">
-                {{ submitting ? 'Updating...' : 'Update Pool' }}
+                {{ submitting ? 'Please wait...' : 'Update Pool' }}
               </button>
             </div>
           </form>
@@ -589,11 +607,97 @@
             </div>
           </div>
 
-          <div class="p-4 border-t border-[#E6ECF0] bg-white flex justify-end">
+          <div class="p-4 border-t border-[#E6ECF0] bg-white flex items-center justify-between gap-2">
+            <button
+              v-if="canEditPool && ledgerData?.pool?.pool_status === 1"
+              @click="openClosePoolModal(ledgerData.pool)"
+              class="px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowRightLeft class="w-3.5 h-3.5" />
+              <span>Close &amp; Rollover</span>
+            </button>
+            <div v-else></div>
             <button @click="showLedgerModal = false" class="px-5 py-2 rounded-xl bg-[#F5F7F8] hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">
               Close
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- Close & Rollover Pool Modal -->
+      <div
+        v-if="showCloseModal"
+        @click.self="closeModals"
+        class="fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      >
+        <div class="bg-white border border-[#E6ECF0] rounded-t-[28px] sm:rounded-[26px] w-full max-w-lg p-5 sm:p-6 shadow-2xl fk-animate-up max-h-[90vh] overflow-y-auto">
+          <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-4 sm:hidden"></div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-extrabold text-slate-900">Close &amp; Rollover ({{ closeForm.pool_code }})</h2>
+            <button @click="closeModals" class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 cursor-pointer"><X class="w-4 h-4" /></button>
+          </div>
+
+          <div v-if="closeSummaryLoading" class="py-10 flex flex-col items-center justify-center text-slate-500">
+            <Loader2 class="w-6 h-6 animate-spin text-emerald-500 mb-2" />
+            <span class="text-xs font-semibold">Calculating pool balance...</span>
+          </div>
+
+          <template v-else-if="closeSummary">
+            <div class="rounded-2xl border border-[#E6ECF0] bg-[#F8FAFC] p-4 space-y-2 text-xs mb-4">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 font-medium">Opening Balance</span>
+                <span class="font-bold text-slate-800 tabular-nums">{{ formatRupee(closeSummary.opening_balance) }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 font-medium">Total Collected</span>
+                <span class="font-bold text-emerald-700 tabular-nums">+ {{ formatRupee(closeSummary.total_collected) }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 font-medium">Direct Pool Expenses</span>
+                <span class="font-bold text-rose-600 tabular-nums">- {{ formatRupee(closeSummary.direct_pool_spend) }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 font-medium">Net Cash Advances Out</span>
+                <span class="font-bold text-rose-600 tabular-nums">- {{ formatRupee(closeSummary.net_advance_outflow) }}</span>
+              </div>
+              <div v-if="closeSummary.reimbursement_due > 0" class="flex items-center justify-between pt-1 text-amber-700">
+                <span class="font-semibold">Pending Reimbursement Due</span>
+                <span class="font-bold tabular-nums">{{ formatRupee(closeSummary.reimbursement_due) }}</span>
+              </div>
+              <div class="pt-2.5 border-t border-[#E6ECF0] flex items-center justify-between text-sm">
+                <span class="font-extrabold text-slate-900">Rollover Surplus</span>
+                <span class="font-extrabold text-emerald-700 tabular-nums">{{ formatRupee(closeSummary.rollover_amount) }}</span>
+              </div>
+            </div>
+
+            <div v-if="modalError" class="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+              {{ modalError }}
+            </div>
+
+            <form @submit.prevent="submitClosePool" class="space-y-3.5">
+              <label class="flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+                <input v-model="closeForm.create_next_pool" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+                <span>Create next month pool cycle automatically (if not created)</span>
+              </label>
+
+              <div v-if="closeForm.create_next_pool">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Next Month Per Member Target (₹) <span class="text-rose-600">*</span></label>
+                <input v-model.number="closeForm.next_target_amount_per_member" type="number" min="1" step="0.01" required class="w-full px-3.5 py-2.5 fk-input text-xs" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Closing Notes</label>
+                <textarea v-model="closeForm.notes" rows="2" class="w-full px-3.5 py-2.5 fk-input text-xs"></textarea>
+              </div>
+
+              <div class="pt-2 flex justify-end gap-2.5">
+                <button type="button" @click="closeModals" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                <button type="submit" :disabled="submitting" class="px-5 py-2.5 rounded-2xl fk-btn-blue font-bold text-xs disabled:opacity-50 cursor-pointer">
+                  {{ submitting ? 'Please wait...' : 'Close & Rollover' }}
+                </button>
+              </div>
+            </form>
+          </template>
         </div>
       </div>
 
@@ -628,11 +732,11 @@
           <form @submit.prevent="submitPayment" class="space-y-3.5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Amount Deposited (₹)</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Amount Deposited (₹) <span class="text-rose-600">*</span></label>
                 <input v-model.number="paymentForm.paid_amount" type="number" step="0.01" min="0" required class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Payment Mode</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Payment Mode <span class="text-rose-600">*</span></label>
                 <select v-model.number="paymentForm.payment_mode" required class="w-full px-3.5 py-2.5 fk-input text-xs">
                   <option :value="2">UPI / GPay / PhonePe</option>
                   <option :value="1">Cash to Drawer</option>
@@ -642,10 +746,10 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Transaction Ref / UTR</label>
-                <input v-model="paymentForm.transaction_reference" type="text" placeholder="Optional UTR / Ref" class="w-full px-3.5 py-2.5 fk-input text-xs" />
+                <input v-model="paymentForm.transaction_reference" type="text" class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Payment Date</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Payment Date <span class="text-rose-600">*</span></label>
                 <input v-model="paymentForm.payment_date" type="date" required class="w-full px-3.5 py-2.5 fk-input text-xs" />
               </div>
             </div>
@@ -654,9 +758,9 @@
               <textarea v-model="paymentForm.notes" rows="2" class="w-full px-3.5 py-2.5 fk-input text-xs"></textarea>
             </div>
             <div class="pt-2 flex justify-end gap-2.5">
-              <button type="button" @click="showPaymentModal = false" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
+              <button type="button" @click="closeModals" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
               <button type="submit" :disabled="submitting" class="px-5 py-2.5 rounded-2xl fk-btn-blue font-bold text-xs disabled:opacity-50 cursor-pointer">
-                {{ submitting ? 'Saving...' : 'Save Deposit' }}
+                {{ submitting ? 'Please wait...' : 'Save Deposit' }}
               </button>
             </div>
           </form>
@@ -669,7 +773,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
-import SectionTabs from '@/components/common/SectionTabs.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import apiClient from '@/api/axios';
@@ -686,6 +789,7 @@ import {
   Trash2,
   IndianRupee,
   MessageCircle,
+  ArrowRightLeft,
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
@@ -701,7 +805,7 @@ const pools = ref([]);
 const activeSummary = ref(null);
 const months = ref({});
 const defaults = ref({ month: new Date().getMonth() + 1, year: new Date().getFullYear() });
-const pagination = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0 });
+const pagination = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0, from: 0, to: 0 });
 const searchQuery = ref('');
 const modalError = ref('');
 
@@ -709,8 +813,19 @@ const showCreateModal = ref(false);
 const showEditModal = ref(false);
 const showLedgerModal = ref(false);
 const showPaymentModal = ref(false);
+const showCloseModal = ref(false);
+const closeSummaryLoading = ref(false);
+const closeSummary = ref(null);
 const ledgerLoading = ref(false);
 const ledgerData = ref(null);
+
+const closeForm = ref({
+  pool_id: null,
+  pool_code: '',
+  create_next_pool: true,
+  next_target_amount_per_member: 0,
+  notes: '',
+});
 
 const createForm = ref({
   target_month: new Date().getMonth() + 1,
@@ -759,10 +874,8 @@ const showBanner = (message, type = 'success') => {
 const fetchPools = async (page = 1) => {
   loading.value = true;
   try {
-    const res = await apiClient.get('/monthly-pools', {
-      params: { page, search: searchQuery.value },
-    });
-    if (res.data?.success) {
+    const res = await apiClient.post('/monthly-pools', { page, search: searchQuery.value });
+    if (res.data?.status === 'success') {
       const payload = res.data.data;
       pools.value = payload.pools;
       activeSummary.value = payload.active_pool_summary;
@@ -793,8 +906,8 @@ const createPool = async () => {
   submitting.value = true;
   modalError.value = '';
   try {
-    const res = await apiClient.post('/monthly-pools', createForm.value);
-    if (res.data?.success) {
+    const res = await apiClient.post('/monthly-pools/store', createForm.value);
+    if (res.data?.status === 'success') {
       showCreateModal.value = false;
       showBanner(res.data.message);
       await fetchPools(1);
@@ -824,13 +937,13 @@ const updatePool = async () => {
   submitting.value = true;
   modalError.value = '';
   try {
-    const res = await apiClient.put(`/monthly-pools/${editForm.value.id}`, {
+    const res = await apiClient.post(`/monthly-pools/update/${editForm.value.id}`, {
       target_amount_per_member: editForm.value.target_amount_per_member,
       opening_balance: editForm.value.opening_balance,
       pool_status: editForm.value.pool_status,
       notes: editForm.value.notes,
     });
-    if (res.data?.success) {
+    if (res.data?.status === 'success') {
       showEditModal.value = false;
       showBanner(res.data.message);
       await fetchPools(pagination.value.current_page);
@@ -847,8 +960,8 @@ const confirmDeletePool = async (pool) => {
     return;
   }
   try {
-    const res = await apiClient.delete(`/monthly-pools/${pool.id}`);
-    if (res.data?.success) {
+    const res = await apiClient.post(`/monthly-pools/delete/${pool.id}`);
+    if (res.data?.status === 'success') {
       showBanner(res.data.message);
       await fetchPools(pagination.value.current_page);
     }
@@ -861,8 +974,8 @@ const openLedgerModal = async (poolId) => {
   showLedgerModal.value = true;
   ledgerLoading.value = true;
   try {
-    const res = await apiClient.get(`/monthly-pools/${poolId}`);
-    if (res.data?.success) {
+    const res = await apiClient.post(`/monthly-pools/details/${poolId}`);
+    if (res.data?.status === 'success') {
       ledgerData.value = res.data.data;
     }
   } catch (err) {
@@ -903,7 +1016,7 @@ const submitPayment = async () => {
         notes: paymentForm.value.notes,
       }
     );
-    if (res.data?.success) {
+    if (res.data?.status === 'success') {
       showPaymentModal.value = false;
       showBanner(res.data.message);
       await Promise.all([
@@ -918,10 +1031,66 @@ const submitPayment = async () => {
   }
 };
 
+const closeModals = () => {
+  showCreateModal.value = false;
+  showEditModal.value = false;
+  showPaymentModal.value = false;
+  showCloseModal.value = false;
+  closeSummary.value = null;
+  modalError.value = '';
+};
+
+const openClosePoolModal = async (pool) => {
+  modalError.value = '';
+  closeSummary.value = null;
+  closeForm.value = {
+    pool_id: pool.id,
+    pool_code: pool.pool_code,
+    create_next_pool: true,
+    next_target_amount_per_member: pool.target_amount_per_member,
+    notes: pool.notes || '',
+  };
+  showCloseModal.value = true;
+  closeSummaryLoading.value = true;
+  try {
+    const res = await apiClient.post(`/monthly-pools/details/${pool.id}`);
+    if (res.data?.status === 'success') {
+      closeSummary.value = res.data.data.financial_summary;
+    }
+  } catch (err) {
+    modalError.value = err.response?.data?.message || 'Failed to calculate pool balance.';
+  } finally {
+    closeSummaryLoading.value = false;
+  }
+};
+
+const submitClosePool = async () => {
+  submitting.value = true;
+  modalError.value = '';
+  try {
+    const res = await apiClient.post(`/monthly-pools/${closeForm.value.pool_id}/close`, {
+      create_next_pool: closeForm.value.create_next_pool,
+      next_target_amount_per_member: closeForm.value.next_target_amount_per_member,
+      notes: closeForm.value.notes,
+    });
+    if (res.data?.status === 'success') {
+      showCloseModal.value = false;
+      showLedgerModal.value = false;
+      closeSummary.value = null;
+      showBanner(res.data.message);
+      await fetchPools(1);
+    }
+  } catch (err) {
+    modalError.value = err.response?.data?.message || 'Failed to close monthly pool.';
+  } finally {
+    submitting.value = false;
+  }
+};
+
 const sendWhatsAppReminder = async (contributionId) => {
   try {
-    const res = await apiClient.get(`/monthly-pools/contributions/${contributionId}/whatsapp-reminder`);
-    if (res.data?.success && res.data.url) {
+    const res = await apiClient.post(`/monthly-pools/contributions/${contributionId}/whatsapp-reminder`);
+    if (res.data?.status === 'success' && res.data.url) {
       window.open(res.data.url, '_blank');
     }
   } catch (err) {

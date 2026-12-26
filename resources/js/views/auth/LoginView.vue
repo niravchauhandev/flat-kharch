@@ -34,13 +34,12 @@
           <!-- Email / Mobile -->
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">
-              Email or Mobile Number
+              Email or Mobile Number <span class="text-rose-500">*</span>
             </label>
             <input
               v-model="form.login"
               type="text"
               required
-              placeholder="e.g. admin@flatkharch.com or 9876543210"
               class="w-full px-4 py-3 fk-input text-sm"
             />
           </div>
@@ -48,7 +47,7 @@
           <!-- Password -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold text-slate-700">Password</label>
+              <label class="block text-xs font-bold text-slate-700">Password <span class="text-rose-500">*</span></label>
               <a href="#" class="text-[11px] font-semibold text-sky-600 hover:underline">Forgot password?</a>
             </div>
             <div class="relative">
@@ -56,7 +55,6 @@
                 v-model="form.password"
                 :type="showPassword ? 'text' : 'password'"
                 required
-                placeholder="••••••••"
                 class="w-full px-4 py-3 fk-input text-sm pr-11"
               />
               <button
@@ -90,7 +88,7 @@
             class="w-full py-3.5 px-4 mt-2 rounded-2xl fk-btn-blue font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />
-            <span>{{ loading ? 'Signing in...' : 'Sign In' }}</span>
+            <span>{{ loading ? 'Please wait...' : 'Sign In' }}</span>
           </button>
         </form>
 

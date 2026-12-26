@@ -2,18 +2,48 @@
 
 namespace App\Services;
 
+use App\Models\CashAdvance;
+use App\Models\Expense;
 use App\Models\MonthlyPool;
 use App\Models\MonthlyPoolContribution;
 use App\Models\User;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class MonthlyPoolService
 {
-    /**
-     * Generate a unique standardized pool reference code
-     */
+    public function getPaginatedPools(array $filters = []): array
+    {
+        $perPage = max(1, min(100, (int) ($filters['per_page'] ?? 10)));
+        $search = trim((string) ($filters['search'] ?? ''));
+
+        $query = MonthlyPool::with('contributions')->where('status', '!=', 3);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('pool_code', 'like', "%{$search}%")
+                    ->orWhere('target_year', 'like', "%{$search}%")
+                    ->orWhere('notes', 'like', "%{$search}%");
+            });
+        }
+
+        $paginator = $query->orderByDesc('id')->paginate($perPage);
+
+        $activePool = MonthlyPool::where('pool_status', 1)
+            ->where('status', 1)
+            ->latest('id')
+            ->first();
+
+        $activePoolDetails = $activePool ? $this->getPoolDetails($activePool->id) : null;
+
+        return [
+            'paginator'           => $paginator,
+            'active_pool_details' => $activePoolDetails,
+        ];
+    }
+
     public function generatePoolCode(int $year, int $month): string
     {
         $monthPadded = str_pad((string) $month, 2, '0', STR_PAD_LEFT);
@@ -28,9 +58,6 @@ class MonthlyPoolService
         return "{$baseCode}-{$sequence}";
     }
 
-    /**
-     * Store and initialize a new monthly pool cycle with contributions for all active flatmates
-     */
     public function storeMonthlyPool(array $data, int $userId): MonthlyPool
     {
         $targetMonth = (int) ($data['target_month'] ?? Carbon::now()->month);
@@ -109,9 +136,6 @@ class MonthlyPoolService
         }
     }
 
-    /**
-     * Update monthly pool details
-     */
     public function updateMonthlyPool(int $poolId, array $data, int $userId): MonthlyPool
     {
         DB::beginTransaction();
@@ -167,9 +191,6 @@ class MonthlyPoolService
         }
     }
 
-    /**
-     * Record or update a roommate's payment contribution
-     */
     public function recordContributionPayment(int $contributionId, array $data, int $userId): MonthlyPoolContribution
     {
         DB::beginTransaction();
@@ -216,9 +237,6 @@ class MonthlyPoolService
         }
     }
 
-    /**
-     * Retrieve complete details and statistics for a monthly pool cycle
-     */
     public function getPoolDetails(int $poolId): array
     {
         $pool = MonthlyPool::with([
@@ -241,24 +259,169 @@ class MonthlyPoolService
         $partialCount = $pool->contributions->where('payment_status', 3)->count();
 
         $percentage = $totalTarget > 0 ? (int) round(($totalCollected / $totalTarget) * 100) : 0;
+        $financialSummary = $this->getPoolFinancialSummary($pool);
 
         return [
-            'pool'             => $pool,
-            'contributions'    => $pool->contributions,
-            'total_members'    => $totalMembers,
-            'total_target'     => $totalTarget,
-            'total_collected'  => $totalCollected,
-            'remaining_target' => $remainingTarget,
-            'paid_count'       => $paidCount,
-            'pending_count'    => $pendingCount,
-            'partial_count'    => $partialCount,
-            'percentage'       => min(100, max(0, $percentage)),
+            'pool'              => $pool,
+            'contributions'     => $pool->contributions,
+            'total_members'     => $totalMembers,
+            'total_target'      => $totalTarget,
+            'total_collected'   => $totalCollected,
+            'remaining_target'  => $remainingTarget,
+            'paid_count'        => $paidCount,
+            'pending_count'     => $pendingCount,
+            'partial_count'     => $partialCount,
+            'percentage'        => min(100, max(0, $percentage)),
+            'financial_summary' => $financialSummary,
         ];
     }
 
-    /**
-     * Format WhatsApp payment reminder message link for roommates with pending/partial contributions
-     */
+    public function getPoolFinancialSummary(MonthlyPool $pool): array
+    {
+        $openingBalance = round((float) $pool->opening_balance, 2);
+        $totalCollected = round((float) $pool->contributions()->where('status', 1)->sum('paid_amount'), 2);
+
+        $directPoolSpend = round((float) Expense::where('monthly_pool_id', $pool->id)
+            ->where('payment_source', Expense::PAYMENT_SOURCE_MONTHLY_POOL)
+            ->where('status', Expense::STATUS_ACTIVE)
+            ->sum('total_amount'), 2);
+
+        $advancesQuery = CashAdvance::where('monthly_pool_id', $pool->id)
+            ->where('status', CashAdvance::STATUS_ACTIVE);
+
+        $cashAdvanceIssued = round((float) (clone $advancesQuery)->sum('advance_amount'), 2);
+        $cashAdvanceReturned = round((float) (clone $advancesQuery)->sum('unspent_returned_amount'), 2);
+        $cashAdvanceSpend = round((float) (clone $advancesQuery)->sum('settled_spend_amount'), 2);
+        $reimbursementDue = round((float) (clone $advancesQuery)->sum('reimbursement_due'), 2);
+
+        $netAdvanceOutflow = round(max(0.00, $cashAdvanceIssued - $cashAdvanceReturned), 2);
+        $totalPoolOutflow = round($directPoolSpend + $netAdvanceOutflow, 2);
+        $closingBalance = round($openingBalance + $totalCollected - $totalPoolOutflow, 2);
+        $rolloverAmount = max(0.00, $closingBalance);
+
+        return [
+            'opening_balance'       => $openingBalance,
+            'total_collected'       => $totalCollected,
+            'direct_pool_spend'     => $directPoolSpend,
+            'cash_advance_issued'   => $cashAdvanceIssued,
+            'cash_advance_returned' => $cashAdvanceReturned,
+            'cash_advance_spend'    => $cashAdvanceSpend,
+            'reimbursement_due'     => $reimbursementDue,
+            'net_advance_outflow'   => $netAdvanceOutflow,
+            'total_pool_outflow'    => $totalPoolOutflow,
+            'closing_balance'       => $closingBalance,
+            'rollover_amount'       => $rolloverAmount,
+        ];
+    }
+
+    public function closeMonthlyPool(int $poolId, array $data, int $actorUserId): array
+    {
+        $createNextPool = filter_var($data['create_next_pool'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $nextTargetAmount = isset($data['next_target_amount_per_member']) && (float) $data['next_target_amount_per_member'] > 0
+            ? round((float) $data['next_target_amount_per_member'], 2)
+            : null;
+        $notes = isset($data['notes']) && trim((string) $data['notes']) !== ''
+            ? trim((string) $data['notes'])
+            : null;
+
+        DB::beginTransaction();
+        try {
+            $pool = MonthlyPool::where('status', 1)->findOrFail($poolId);
+
+            if ((int) $pool->pool_status === 2) {
+                throw new Exception("Monthly pool cycle {$pool->pool_code} is already closed.");
+            }
+
+            $financialSummary = $this->getPoolFinancialSummary($pool);
+            $rolloverAmount = $financialSummary['rollover_amount'];
+
+            $pool->update([
+                'pool_status' => 2,
+                'notes'       => $notes ?? $pool->notes,
+                'updated_by'  => $actorUserId,
+            ]);
+
+            $nextMonth = (int) $pool->target_month === 12 ? 1 : (int) $pool->target_month + 1;
+            $nextYear = (int) $pool->target_month === 12 ? (int) $pool->target_year + 1 : (int) $pool->target_year;
+
+            $nextPool = MonthlyPool::where('target_month', $nextMonth)
+                ->where('target_year', $nextYear)
+                ->where('status', '!=', 3)
+                ->first();
+
+            $rolloverAction = 'none';
+
+            if ($nextPool) {
+                $nextPool->update([
+                    'opening_balance' => $rolloverAmount,
+                    'updated_by'      => $actorUserId,
+                ]);
+                $rolloverAction = 'updated_existing';
+            } elseif ($createNextPool) {
+                $activeMembers = User::where('status', 1)
+                    ->where('is_active', 1)
+                    ->orderBy('name', 'asc')
+                    ->get();
+
+                if ($activeMembers->isEmpty()) {
+                    throw new Exception('No active flatmates found to initialize the next monthly pool.');
+                }
+
+                $targetPerMember = $nextTargetAmount ?? (float) $pool->target_amount_per_member;
+                if ($targetPerMember <= 0) {
+                    throw new Exception('Target contribution amount per flatmate must be greater than zero.');
+                }
+
+                $nextPoolCode = $this->generatePoolCode($nextYear, $nextMonth);
+                $nextPool = MonthlyPool::create([
+                    'pool_code'                => $nextPoolCode,
+                    'target_month'             => $nextMonth,
+                    'target_year'              => $nextYear,
+                    'target_amount_per_member' => $targetPerMember,
+                    'total_target_amount'      => round($activeMembers->count() * $targetPerMember, 2),
+                    'opening_balance'          => $rolloverAmount,
+                    'notes'                    => "Opening rollover carried forward from {$pool->pool_code}.",
+                    'pool_status'              => 1,
+                    'status'                   => 1,
+                    'added_by'                 => $actorUserId,
+                    'updated_by'               => $actorUserId,
+                ]);
+
+                foreach ($activeMembers as $member) {
+                    MonthlyPoolContribution::create([
+                        'monthly_pool_id'       => $nextPool->id,
+                        'user_id'               => $member->id,
+                        'expected_amount'       => $targetPerMember,
+                        'paid_amount'           => 0.00,
+                        'payment_status'        => 2,
+                        'payment_mode'          => null,
+                        'transaction_reference' => null,
+                        'payment_date'          => null,
+                        'notes'                 => null,
+                        'status'                => 1,
+                        'added_by'              => $actorUserId,
+                        'updated_by'            => $actorUserId,
+                    ]);
+                }
+
+                $rolloverAction = 'created_next';
+            }
+
+            DB::commit();
+
+            return [
+                'closed_pool'       => $pool->fresh('contributions'),
+                'next_pool'         => $nextPool?->fresh('contributions'),
+                'rollover_action'   => $rolloverAction,
+                'rollover_amount'   => $rolloverAmount,
+                'financial_summary' => $financialSummary,
+            ];
+        } catch (Throwable $exception) {
+            DB::rollBack();
+            throw $exception;
+        }
+    }
+
     public function generateWhatsAppReminderUrl(int $contributionId): string
     {
         $contribution = MonthlyPoolContribution::with(['monthlyPool', 'user'])
@@ -290,9 +453,6 @@ class MonthlyPoolService
         return 'https://api.whatsapp.com/send?phone=' . urlencode($phone) . '&text=' . urlencode($message);
     }
 
-    /**
-     * Delete or toggle status of a monthly pool
-     */
     public function togglePoolStatus(int $poolId, int $newStatus, int $userId): bool
     {
         $pool = MonthlyPool::findOrFail($poolId);

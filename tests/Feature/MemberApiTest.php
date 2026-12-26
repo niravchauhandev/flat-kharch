@@ -60,9 +60,9 @@ class MemberApiTest extends TestCase
     {
         Sanctum::actingAs($this->admin);
 
-        $this->getJson('/api/members?search=Rahul')
+        $this->postJson('/api/members', ['search' => 'Rahul'])
             ->assertOk()
-            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'success')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Rahul Patel');
     }
@@ -72,7 +72,7 @@ class MemberApiTest extends TestCase
         Sanctum::actingAs($this->admin);
 
         // Create
-        $createRes = $this->postJson('/api/members', [
+        $createRes = $this->postJson('/api/members/store', [
             'name'     => 'Amit Shah',
             'email'    => 'amit@flat.com',
             'phone'    => '9876543212',
@@ -82,19 +82,19 @@ class MemberApiTest extends TestCase
         ]);
 
         $createRes->assertCreated()
-            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.email', 'amit@flat.com');
 
         $newId = $createRes->json('data.id');
         $this->assertTrue(User::find($newId)->hasRole('Member'));
 
         // Show
-        $this->getJson("/api/members/{$newId}")
+        $this->postJson("/api/members/details/{$newId}")
             ->assertOk()
             ->assertJsonPath('data.phone', '9876543212');
 
         // Update
-        $this->postJson("/api/members/{$newId}", [
+        $this->postJson("/api/members/update/{$newId}", [
             'name'   => 'Amit Kumar',
             'email'  => 'amit@flat.com',
             'phone'  => '9876543212',
@@ -108,25 +108,26 @@ class MemberApiTest extends TestCase
         $this->assertTrue(User::find($newId)->hasRole('Admin'));
 
         // Toggle status
-        $this->patchJson("/api/members/{$newId}/toggle-status")
+        $this->postJson("/api/members/{$newId}/toggle-status")
             ->assertOk()
-            ->assertJsonPath('status', 2);
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.member_status', 2);
 
         $this->assertDatabaseHas('users', ['id' => $newId, 'status' => 2, 'is_active' => 2]);
 
-        // Delete
-        $this->deleteJson("/api/members/{$newId}")
+        // Delete (soft delete status = 3)
+        $this->postJson("/api/members/delete/{$newId}")
             ->assertOk()
-            ->assertJsonPath('success', true);
+            ->assertJsonPath('status', 'success');
 
-        $this->assertDatabaseMissing('users', ['id' => $newId]);
+        $this->assertDatabaseHas('users', ['id' => $newId, 'status' => 3]);
     }
 
     public function test_admin_cannot_demote_deactivate_or_delete_self(): void
     {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson("/api/members/{$this->admin->id}", [
+        $this->postJson("/api/members/update/{$this->admin->id}", [
             'name'   => 'Admin User',
             'email'  => 'admin@flat.com',
             'phone'  => '9876543210',
@@ -134,10 +135,10 @@ class MemberApiTest extends TestCase
             'status' => 1,
         ])->assertStatus(422);
 
-        $this->patchJson("/api/members/{$this->admin->id}/toggle-status")
+        $this->postJson("/api/members/{$this->admin->id}/toggle-status")
             ->assertStatus(422);
 
-        $this->deleteJson("/api/members/{$this->admin->id}")
+        $this->postJson("/api/members/delete/{$this->admin->id}")
             ->assertStatus(422);
     }
 
@@ -145,7 +146,7 @@ class MemberApiTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->postJson('/api/members', [
+        $this->postJson('/api/members/store', [
             'name'     => 'Unauthorized',
             'email'    => 'unauth@flat.com',
             'phone'    => '9876543299',
@@ -154,10 +155,10 @@ class MemberApiTest extends TestCase
             'status'   => 1,
         ])->assertStatus(403);
 
-        $this->deleteJson("/api/members/{$this->admin->id}")
+        $this->postJson("/api/members/delete/{$this->admin->id}")
             ->assertStatus(403);
 
-        $this->patchJson("/api/members/{$this->admin->id}/toggle-status")
+        $this->postJson("/api/members/{$this->admin->id}/toggle-status")
             ->assertStatus(403);
     }
 }

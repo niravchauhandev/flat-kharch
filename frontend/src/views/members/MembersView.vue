@@ -23,9 +23,6 @@
         </button>
       </div>
 
-      <!-- Segmented Tabs (Members active in Light Blue) -->
-      <SectionTabs />
-
       <!-- Compact Summary Strip -->
       <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
         <div class="fk-card-green rounded-[18px] p-3.5 text-center">
@@ -37,43 +34,44 @@
           <span class="text-[11px] font-bold text-slate-500">Admin</span>
         </div>
         <div class="fk-card p-3.5 text-center">
-          <span class="block text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{{ members.length }}</span>
+          <span class="block text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{{ summary.total }}</span>
           <span class="text-[11px] font-bold text-slate-500">Total</span>
         </div>
       </div>
 
-      <!-- Search & Filter Pill Controls -->
-      <div class="space-y-2.5">
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <div class="relative flex-1">
-            <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              v-model="searchQuery"
-              type="text"
-              placeholder="Search by name, phone or email..."
-              class="w-full pl-10 pr-4 py-2.5 fk-input text-xs"
-            />
-          </div>
+      <!-- Toolbar Filters & Right-Aligned Search -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div class="flex gap-2">
+          <select
+            v-model="roleFilter"
+            @change="handleFilterChange"
+            class="flex-1 sm:w-36 px-3.5 py-2.5 fk-input text-xs font-semibold"
+          >
+            <option value="">All Roles</option>
+            <option :value="1">Admin</option>
+            <option :value="2">Member</option>
+          </select>
 
-          <div class="flex gap-2">
-            <select
-              v-model="roleFilter"
-              class="flex-1 sm:w-36 px-3.5 py-2.5 fk-input text-xs font-semibold"
-            >
-              <option value="">All Roles</option>
-              <option :value="1">Admin</option>
-              <option :value="2">Member</option>
-            </select>
+          <select
+            v-model="statusFilter"
+            @change="handleFilterChange"
+            class="flex-1 sm:w-36 px-3.5 py-2.5 fk-input text-xs font-semibold"
+          >
+            <option value="">All Status</option>
+            <option :value="1">Active</option>
+            <option :value="2">Inactive</option>
+          </select>
+        </div>
 
-            <select
-              v-model="statusFilter"
-              class="flex-1 sm:w-36 px-3.5 py-2.5 fk-input text-xs font-semibold"
-            >
-              <option value="">All Status</option>
-              <option :value="1">Active</option>
-              <option :value="2">Inactive</option>
-            </select>
-          </div>
+        <div class="relative w-full sm:w-64 sm:ml-auto">
+          <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            v-model="searchQuery"
+            @input="handleSearchInput"
+            type="text"
+            placeholder="Search..."
+            class="w-full pl-10 pr-4 py-2.5 fk-input text-xs"
+          />
         </div>
       </div>
 
@@ -84,36 +82,126 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="filteredMembers.length === 0" class="py-12 text-center fk-card p-6">
+      <div v-else-if="members.length === 0" class="py-12 text-center fk-card p-6">
         <p class="text-sm font-bold text-slate-800">No flatmates found</p>
         <p class="text-xs text-slate-500 mt-1">Try adjusting your search or filters.</p>
       </div>
 
-      <!-- Members Grid -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-        <div
-          v-for="member in filteredMembers"
-          :key="member.id"
-          class="fk-card fk-card-hover p-4 sm:p-5 flex flex-col justify-between"
-        >
-          <div>
+      <!-- Members Table (Desktop) & Cards (Mobile) -->
+      <div v-else class="fk-card overflow-hidden">
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#F8FAFC] border-b border-[#E6ECF0] text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4 text-center w-14">#</th>
+                <th class="py-3 px-4">Member</th>
+                <th class="py-3 px-4">Phone</th>
+                <th class="py-3 px-4">Email</th>
+                <th class="py-3 px-4 text-center">Role</th>
+                <th class="py-3 px-4 text-center">Status</th>
+                <th class="py-3 px-4">Joined</th>
+                <th class="py-3 px-4 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#EEF2F5] text-xs">
+              <tr
+                v-for="(member, index) in members"
+                :key="member.id"
+                class="hover:bg-[#F8FAFC]/80 transition"
+              >
+                <td class="py-3 px-4 text-center font-bold text-slate-500 tabular-nums">
+                  {{ rowNumber(index) }}
+                </td>
+                <td class="py-3 px-4">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-[#F0F9FF] border border-sky-200/80 flex items-center justify-center text-sky-600 font-extrabold text-sm overflow-hidden shrink-0">
+                      <img v-if="member.avatar_url" :src="member.avatar_url" :alt="member.name" class="w-full h-full object-cover" />
+                      <span v-else>{{ member.name ? member.name[0].toUpperCase() : '-' }}</span>
+                    </div>
+                    <span class="font-extrabold text-slate-900 truncate">{{ member.name || '-' }}</span>
+                  </div>
+                </td>
+                <td class="py-3 px-4 text-slate-600 font-medium tabular-nums">{{ member.phone || '-' }}</td>
+                <td class="py-3 px-4 text-slate-600 font-medium max-w-[200px] truncate">{{ member.email || '-' }}</td>
+                <td class="py-3 px-4 text-center">
+                  <span
+                    class="text-[10px] px-2.5 py-0.5 rounded-full font-bold inline-block"
+                    :class="Number(member.role) === 1 ? 'bg-sky-100 text-sky-700' : 'bg-[#ECF1F4] text-slate-600'"
+                  >
+                    {{ Number(member.role) === 1 ? 'Admin' : 'Member' }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-center">
+                  <span
+                    class="inline-flex items-center gap-1.5 font-bold text-[11px] px-2.5 py-0.5 rounded-full"
+                    :class="Number(member.status) === 1 ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-rose-100 text-rose-700'"
+                  >
+                    <span class="w-1.5 h-1.5 rounded-full" :class="Number(member.status) === 1 ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                    {{ Number(member.status) === 1 ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-slate-500 tabular-nums">{{ member.created_at?.split(' ')[0] || '-' }}</td>
+                <td class="py-3 px-4">
+                  <div class="flex items-center justify-center gap-1">
+                    <button
+                      v-if="canToggleStatus && member.id !== authStore.user?.id"
+                      @click="openStatusModal(member)"
+                      :title="Number(member.status) === 1 ? 'Deactivate' : 'Activate'"
+                      class="p-2 rounded-xl transition cursor-pointer"
+                      :class="Number(member.status) === 1 ? 'bg-amber-50 hover:bg-amber-100 text-amber-600' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600'"
+                    >
+                      <UserX v-if="Number(member.status) === 1" class="w-3.5 h-3.5" />
+                      <UserCheck v-else class="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      v-if="canEditMember"
+                      @click="openEditModal(member)"
+                      title="Edit Member"
+                      class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 transition cursor-pointer"
+                    >
+                      <Pencil class="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      v-if="canDeleteMember && member.id !== authStore.user?.id"
+                      @click="openDeleteModal(member)"
+                      title="Delete Member"
+                      class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer"
+                    >
+                      <Trash2 class="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="md:hidden divide-y divide-[#EEF2F5]">
+          <div
+            v-for="(member, index) in members"
+            :key="member.id"
+            class="p-4 flex flex-col gap-3"
+          >
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-sky-200/80 flex items-center justify-center text-sky-600 font-extrabold text-lg overflow-hidden shrink-0">
+                <span class="text-[11px] font-bold text-slate-400 tabular-nums w-5 text-center shrink-0">
+                  {{ rowNumber(index) }}
+                </span>
+                <div class="w-11 h-11 rounded-2xl bg-[#F0F9FF] border border-sky-200/80 flex items-center justify-center text-sky-600 font-extrabold text-base overflow-hidden shrink-0">
                   <img v-if="member.avatar_url" :src="member.avatar_url" :alt="member.name" class="w-full h-full object-cover" />
-                  <span v-else>{{ member.name[0].toUpperCase() }}</span>
+                  <span v-else>{{ member.name ? member.name[0].toUpperCase() : '-' }}</span>
                 </div>
                 <div class="min-w-0">
                   <h3 class="text-[14px] font-extrabold text-slate-900 flex items-center gap-1.5 flex-wrap leading-snug">
-                    <span class="truncate">{{ member.name }}</span>
+                    <span class="truncate">{{ member.name || '-' }}</span>
                     <span
                       class="text-[10px] px-2 py-0.5 rounded-full font-bold"
-                      :class="member.role === 1 ? 'bg-sky-100 text-sky-700' : 'bg-[#ECF1F4] text-slate-600'"
+                      :class="Number(member.role) === 1 ? 'bg-sky-100 text-sky-700' : 'bg-[#ECF1F4] text-slate-600'"
                     >
-                      {{ member.role === 1 ? 'Admin' : 'Member' }}
+                      {{ Number(member.role) === 1 ? 'Admin' : 'Member' }}
                     </span>
                   </h3>
-                  <p class="text-xs text-slate-500 mt-0.5">{{ member.phone || 'No phone' }}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">{{ member.phone || '-' }}</p>
                 </div>
               </div>
 
@@ -137,37 +225,72 @@
               </div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-[#EEF2F5] space-y-2 text-xs">
+            <div class="pl-8 space-y-1.5 text-xs">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-slate-500 font-medium">Email</span>
-                <span class="text-slate-800 font-semibold truncate max-w-[190px]">{{ member.email }}</span>
+                <span class="text-slate-800 font-semibold truncate max-w-[190px]">{{ member.email || '-' }}</span>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-slate-500 font-medium">Status</span>
                 <span
                   class="inline-flex items-center gap-1.5 font-bold text-[11px] px-2.5 py-0.5 rounded-full"
-                  :class="member.status === 1 ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-rose-100 text-rose-700'"
+                  :class="Number(member.status) === 1 ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-rose-100 text-rose-700'"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full" :class="member.status === 1 ? 'bg-emerald-500' : 'bg-rose-500'"></span>
-                  {{ member.status === 1 ? 'Active' : 'Inactive' }}
+                  <span class="w-1.5 h-1.5 rounded-full" :class="Number(member.status) === 1 ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                  {{ Number(member.status) === 1 ? 'Active' : 'Inactive' }}
                 </span>
               </div>
             </div>
-          </div>
 
-          <div class="mt-4 pt-3 border-t border-[#EEF2F5] flex items-center justify-between">
+            <div class="pl-8 pt-2 border-t border-[#EEF2F5] flex items-center justify-between">
+              <button
+                v-if="canToggleStatus && member.id !== authStore.user?.id"
+                @click="openStatusModal(member)"
+                class="text-[11px] font-bold transition cursor-pointer"
+                :class="Number(member.status) === 1 ? 'text-amber-600 hover:text-amber-700' : 'text-emerald-600 hover:text-emerald-700'"
+              >
+                {{ Number(member.status) === 1 ? 'Deactivate' : 'Activate' }}
+              </button>
+              <span v-else class="text-[11px] font-semibold text-sky-600">
+                {{ member.id === authStore.user?.id ? 'Current Session' : '' }}
+              </span>
+              <span class="text-[11px] text-slate-400">Joined {{ member.created_at?.split(' ')[0] || '-' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="px-4 sm:px-5 py-3.5 border-t border-[#E6ECF0] bg-[#F8FAFC] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <p class="text-[11px] font-semibold text-slate-500 tabular-nums">
+            Showing {{ pagination.from }} to {{ pagination.to }} of {{ pagination.total }} results
+          </p>
+          <div class="flex items-center gap-1.5 self-start sm:self-auto">
             <button
-              v-if="canToggleStatus && member.id !== authStore.user?.id"
-              @click="openStatusModal(member)"
-              class="text-[11px] font-bold transition cursor-pointer"
-              :class="member.status === 1 ? 'text-amber-600 hover:text-amber-700' : 'text-emerald-600 hover:text-emerald-700'"
+              type="button"
+              :disabled="pagination.current_page <= 1"
+              @click="goToPage(pagination.current_page - 1)"
+              class="px-3 py-1.5 rounded-xl border border-[#DCE4EA] bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
-              {{ member.status === 1 ? 'Deactivate' : 'Activate' }}
+              Prev
             </button>
-            <span v-else class="text-[11px] font-semibold text-sky-600">
-              {{ member.id === authStore.user?.id ? 'Current Session' : '' }}
-            </span>
-            <span class="text-[11px] text-slate-400">Joined {{ member.created_at?.split(' ')[0] }}</span>
+            <button
+              v-for="page in visiblePages"
+              :key="page"
+              type="button"
+              @click="goToPage(page)"
+              class="min-w-[30px] h-[30px] px-2 rounded-xl text-[11px] font-bold transition cursor-pointer tabular-nums"
+              :class="page === pagination.current_page ? 'fk-btn-blue' : 'border border-[#DCE4EA] bg-white text-slate-600 hover:bg-slate-100'"
+            >
+              {{ page }}
+            </button>
+            <button
+              type="button"
+              :disabled="pagination.current_page >= pagination.last_page"
+              @click="goToPage(pagination.current_page + 1)"
+              class="px-3 py-1.5 rounded-xl border border-[#DCE4EA] bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Next
+            </button>
           </div>
         </div>
       </div>
@@ -514,7 +637,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
-import SectionTabs from '@/components/common/SectionTabs.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import apiClient from '@/api/axios';
@@ -529,10 +651,20 @@ const canDeleteMember = computed(() => authStore.isAdmin || authStore.user?.perm
 const canToggleStatus = computed(() => authStore.isAdmin || authStore.user?.permissions?.includes('user status'));
 
 const members = ref([]);
+const summary = ref({ total: 0, active: 0, admin: 0 });
+const pagination = ref({
+  current_page: 1,
+  last_page: 1,
+  per_page: 10,
+  total: 0,
+  from: 0,
+  to: 0,
+});
 const loading = ref(true);
 const searchQuery = ref('');
 const roleFilter = ref('');
 const statusFilter = ref('');
+let searchTimeout = null;
 const showModal = ref(false);
 const isEditMode = ref(false);
 const editingId = ref(null);
@@ -559,8 +691,18 @@ const createEmptyForm = () => ({
 
 const form = ref(createEmptyForm());
 
-const activeCount = computed(() => members.value.filter((m) => Number(m.status) === 1).length);
-const adminCount = computed(() => members.value.filter((m) => Number(m.role) === 1).length);
+const activeCount = computed(() => summary.value.active);
+const adminCount = computed(() => summary.value.admin);
+const rowNumber = (index) => (pagination.value.from || 1) + index;
+const visiblePages = computed(() => {
+  const total = pagination.value.last_page || 1;
+  const current = pagination.value.current_page || 1;
+  const start = Math.max(1, current - 2);
+  const end = Math.min(total, current + 2);
+  const pages = [];
+  for (let p = start; p <= end; p++) pages.push(p);
+  return pages;
+});
 const avatarInitials = computed(() => {
   const parts = (form.value.name || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'U';
@@ -604,12 +746,32 @@ const closeModal = () => {
   resetModalState();
 };
 
-const fetchMembers = async () => {
+const fetchMembers = async (page = pagination.value.current_page) => {
   loading.value = true;
   try {
-    const res = await apiClient.get('/members');
-    if (res.data?.success) {
-      members.value = res.data.data;
+    const params = {
+      page,
+      per_page: pagination.value.per_page,
+    };
+    if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
+    if (roleFilter.value !== '') params.role = roleFilter.value;
+    if (statusFilter.value !== '') params.status = statusFilter.value;
+
+    const res = await apiClient.post('/members', params);
+    if (res.data?.status === 'success') {
+      members.value = res.data.data || [];
+      if (res.data.summary) {
+        summary.value = res.data.summary;
+      } else {
+        summary.value = {
+          total: members.value.length,
+          active: members.value.filter((m) => Number(m.status) === 1).length,
+          admin: members.value.filter((m) => Number(m.role) === 1).length,
+        };
+      }
+      if (res.data.pagination) {
+        pagination.value = res.data.pagination;
+      }
     }
   } catch (err) {
     toast.error('Failed to load members.');
@@ -618,25 +780,21 @@ const fetchMembers = async () => {
   }
 };
 
-const filteredMembers = computed(() => {
-  return members.value.filter((m) => {
-    if (roleFilter.value !== '' && Number(m.role) !== Number(roleFilter.value)) {
-      return false;
-    }
-    if (statusFilter.value !== '' && Number(m.status) !== Number(statusFilter.value)) {
-      return false;
-    }
-    if (searchQuery.value) {
-      const q = searchQuery.value.toLowerCase();
-      return (
-        m.name?.toLowerCase().includes(q) ||
-        m.email?.toLowerCase().includes(q) ||
-        m.phone?.includes(q)
-      );
-    }
-    return true;
-  });
-});
+const handleSearchInput = () => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    fetchMembers(1);
+  }, 300);
+};
+
+const handleFilterChange = () => {
+  fetchMembers(1);
+};
+
+const goToPage = (page) => {
+  if (page < 1 || page > pagination.value.last_page || page === pagination.value.current_page) return;
+  fetchMembers(page);
+};
 
 const openAddModal = () => {
   resetModalState();
@@ -786,12 +944,12 @@ const saveMember = async () => {
       payload.append('avatar', avatarFile.value);
     }
 
-    const url = isEditMode.value ? `/members/${editingId.value}` : '/members';
+    const url = isEditMode.value ? `/members/update/${editingId.value}` : '/members/store';
     const res = await apiClient.post(url, payload, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
 
-    if (res.data?.success) {
+    if (res.data?.status === 'success') {
       closeModal();
       toast.success(res.data.message);
       await fetchMembers();
@@ -869,19 +1027,22 @@ const executeConfirmedAction = async () => {
   actionSubmitting.value = true;
   try {
     if (type === 'delete') {
-      const res = await apiClient.delete(`/members/${member.id}`);
-      if (res.data?.success) {
+      const res = await apiClient.post(`/members/delete/${member.id}`);
+      if (res.data?.status === 'success') {
         closeConfirmModal();
         toast.success(res.data.message);
         await fetchMembers();
       }
     } else if (type === 'status') {
-      const res = await apiClient.patch(`/members/${member.id}/toggle-status`);
-      if (res.data?.success) {
-        member.status = res.data.status;
-        member.is_active = res.data.status;
+      const res = await apiClient.post(`/members/${member.id}/toggle-status`);
+      if (res.data?.status === 'success') {
+        const updatedStatus = res.data.data?.member_status;
+        if (updatedStatus) {
+          member.status = updatedStatus;
+        }
         closeConfirmModal();
         toast.success(res.data.message);
+        await fetchMembers(pagination.value.current_page);
       }
     }
   } catch (err) {
@@ -908,6 +1069,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (searchTimeout) clearTimeout(searchTimeout);
   window.removeEventListener('keydown', handleKeyDown);
   revokeAvatarObjectUrl();
 });

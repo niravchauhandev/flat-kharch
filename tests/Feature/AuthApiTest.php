@@ -43,7 +43,7 @@ class AuthApiTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.user.email', 'admin@flat.com')
             ->assertJsonPath('data.user.is_admin', true)
             ->assertJsonStructure([
@@ -59,7 +59,7 @@ class AuthApiTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.user.phone', '9876543210');
     }
 
@@ -71,7 +71,7 @@ class AuthApiTest extends TestCase
         ]);
 
         $response->assertStatus(401)
-            ->assertJsonPath('success', false);
+            ->assertJsonPath('status', 'error');
     }
 
     public function test_inactive_user_cannot_login(): void
@@ -92,7 +92,7 @@ class AuthApiTest extends TestCase
         ]);
 
         $response->assertStatus(403)
-            ->assertJsonPath('success', false);
+            ->assertJsonPath('status', 'error');
     }
 
     public function test_authenticated_user_can_fetch_profile_and_logout(): void
@@ -102,13 +102,13 @@ class AuthApiTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson('/api/auth/user')
             ->assertOk()
-            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.email', 'admin@flat.com');
 
         $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/auth/logout')
             ->assertOk()
-            ->assertJsonPath('success', true);
+            ->assertJsonPath('status', 'success');
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
