@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia';
 import apiClient from '@/api/axios';
+import {
+    clearOfflineExpensesForUser,
+    clearExpenseMetaCache,
+} from '@/utils/offlineExpenseQueue';
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -12,7 +16,7 @@ export const useAuthStore = defineStore('auth', {
     getters: {
         isAuthenticated: (state) => !!state.token && !!state.user,
         isAdmin: (state) => state.user?.is_admin || state.user?.role === 1,
-        userName: (state) => state.user?.name || 'Flatmate',
+        userName: (state) => state.user?.name || '-',
         userAvatar: (state) => state.user?.avatar_url || '',
     },
 
@@ -26,7 +30,7 @@ export const useAuthStore = defineStore('auth', {
                     password: password,
                 });
 
-                if (response.data.success) {
+                if (response.data?.status === 'success') {
                     this.token = response.data.data.token;
                     this.user = response.data.data.user;
 
@@ -51,27 +55,35 @@ export const useAuthStore = defineStore('auth', {
             if (!this.token) return;
             try {
                 const response = await apiClient.get('/auth/user');
-                if (response.data.success) {
+                if (response.data?.status === 'success') {
                     this.user = response.data.data;
                     localStorage.setItem('flat_kharch_user', JSON.stringify(this.user));
                 }
             } catch (err) {
-                this.logout();
+                if (err.response?.status === 401) {
+                    this.logout();
+                }
             }
         },
 
         async logout() {
+            const currentUserId = this.user?.id;
             try {
                 if (this.token) {
                     await apiClient.post('/auth/logout');
                 }
             } catch (err) {
-                // Ignore errors on logout
+                err = null;
             } finally {
+                if (currentUserId) {
+                    await clearOfflineExpensesForUser(currentUserId).catch(() => {});
+                    clearExpenseMetaCache(currentUserId);
+                }
                 this.token = null;
                 this.user = null;
                 localStorage.removeItem('flat_kharch_token');
                 localStorage.removeItem('flat_kharch_user');
+                window.dispatchEvent(new CustomEvent('flat-kharch:offline-queue-updated'));
             }
         },
     },

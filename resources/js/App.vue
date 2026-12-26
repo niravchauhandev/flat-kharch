@@ -8,11 +8,14 @@
 <script setup>
 import { onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
+import { usePwaStore } from '@/stores/pwa';
 import ToastContainer from '@/components/common/ToastContainer.vue';
 
 const authStore = useAuthStore();
+const pwaStore = usePwaStore();
 
 onMounted(() => {
+  pwaStore.init();
   if (authStore.token) {
     authStore.fetchUser();
   }
