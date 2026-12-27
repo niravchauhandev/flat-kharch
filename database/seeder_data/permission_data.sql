@@ -2,7 +2,7 @@
 -- Flat-Kharch: Permission Master SQL Data
 -- --------------------------------------------------------
 
-INSERT INTO `permissions` (`name`, `guard_name`, `created_at`, `updated_at`) VALUES
+INSERT IGNORE INTO `permissions` (`name`, `guard_name`, `created_at`, `updated_at`) VALUES
 -- Dashboard
 ('dashboard view', 'web', NOW(), NOW()),
 
@@ -81,5 +81,4 @@ INSERT INTO `permissions` (`name`, `guard_name`, `created_at`, `updated_at`) VAL
 ('role add', 'web', NOW(), NOW()),
 ('role edit', 'web', NOW(), NOW()),
 ('role delete', 'web', NOW(), NOW()),
-('permission list', 'web', NOW(), NOW())
-ON DUPLICATE KEY UPDATE `updated_at` = NOW();
+('permission list', 'web', NOW(), NOW());
