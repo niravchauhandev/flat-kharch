@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppNotification;
 use App\Models\CashAdvance;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Services\CloudStorageService;
 use Illuminate\Support\Str;
 use Throwable;
@@ -22,7 +24,8 @@ class ExpenseService
 {
     public function __construct(
         protected CashAdvanceService $cashAdvanceService,
-        protected LeaveService $leaveService
+        protected LeaveService $leaveService,
+        protected AppNotificationService $notificationService
     ) {}
 
     public function getPaginatedExpenses(array $filters): LengthAwarePaginator
@@ -377,13 +380,63 @@ class ExpenseService
             }
 
             DB::commit();
-            return $this->findExpenseById($expense->id);
+            $createdExpense = $this->findExpenseById($expense->id);
+            $this->notifyMembersAboutNewExpense($createdExpense, $actorUserId);
+
+            return $createdExpense;
         } catch (Throwable $exception) {
             DB::rollBack();
             if ($storedBillName) {
                 $this->deleteBillFile($storedBillName);
             }
             throw $exception;
+        }
+    }
+
+    protected function notifyMembersAboutNewExpense(?Expense $expense, int $actorUserId): void
+    {
+        if (!$expense) {
+            return;
+        }
+
+        try {
+            $recipientIds = User::where('status', 1)
+                ->where('is_active', 1)
+                ->where('id', '!=', $actorUserId)
+                ->pluck('id');
+
+            if ($recipientIds->isEmpty()) {
+                return;
+            }
+
+            $actorName = User::where('id', $actorUserId)->value('name') ?: ($expense->payer?->name ?: '-');
+            $payerName = $expense->payer?->name ?: $actorName;
+            $amount = (float) $expense->total_amount;
+            $formattedAmount = fmod($amount, 1.0) === 0.0
+                ? number_format($amount, 0)
+                : number_format($amount, 2);
+
+            $message = $actorUserId === (int) $expense->paid_by
+                ? "{$payerName} added \"{$expense->title}\" (₹{$formattedAmount})."
+                : "{$actorName} added \"{$expense->title}\" (₹{$formattedAmount}, paid by {$payerName}).";
+
+            $this->notificationService->notifyUsers(
+                $recipientIds,
+                [
+                    'notification_type' => AppNotification::TYPE_EXPENSE_ADDED,
+                    'title'             => "New Expense: ₹{$formattedAmount}",
+                    'message'           => $message,
+                    'action_url'        => '/expenses',
+                    'reference_date'    => $expense->expense_date?->toDateString() ?? Carbon::now('Asia/Kolkata')->toDateString(),
+                    'reference_id'      => $expense->id,
+                ],
+                $actorUserId
+            );
+        } catch (Throwable $exception) {
+            Log::warning('Failed to notify members for new expense.', [
+                'expense_id' => $expense->id,
+                'error'      => $exception->getMessage(),
+            ]);
         }
     }
 

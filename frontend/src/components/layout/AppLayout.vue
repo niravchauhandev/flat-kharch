@@ -413,6 +413,56 @@
           </div>
         </div>
 
+        <!-- Push Notification Banner inside Notifications Sheet -->
+        <div
+          v-if="pwaStore.pushConfigured && (pwaStore.pushSupported || pwaStore.pushIosNeedsInstall)"
+          class="mb-3 p-3 rounded-2xl border flex items-center justify-between gap-2.5 text-xs"
+          :class="pwaStore.pushEnabled
+            ? 'bg-emerald-50/80 border-emerald-200'
+            : (pwaStore.pushPermission === 'denied' ? 'bg-rose-50/80 border-rose-200' : 'bg-sky-50/80 border-sky-200')"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span
+              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              :class="pwaStore.pushEnabled
+                ? 'bg-emerald-100 text-emerald-600'
+                : (pwaStore.pushPermission === 'denied' ? 'bg-rose-100 text-rose-600' : 'bg-sky-100 text-sky-600')"
+            >
+              <BellRing v-if="pwaStore.pushEnabled" class="w-4 h-4" />
+              <BellOff v-else class="w-4 h-4" />
+            </span>
+            <div class="min-w-0">
+              <p class="font-bold text-slate-900 truncate">
+                {{ pwaStore.pushEnabled
+                  ? 'Push Alerts Active'
+                  : (pwaStore.pushPermission === 'denied' ? 'Push Alerts Blocked' : 'Turn On Push Alerts') }}
+              </p>
+              <p class="text-[11px] text-slate-600 leading-snug">
+                {{ pwaStore.pushEnabled
+                  ? 'Instant sound alerts on this device.'
+                  : (pwaStore.pushIosNeedsInstall
+                    ? 'Add to Home Screen on iPhone first.'
+                    : (pwaStore.pushPermission === 'denied'
+                      ? 'Allow notifications in browser settings.'
+                      : 'Get instant alerts when a member adds an expense.')) }}
+              </p>
+            </div>
+          </div>
+
+          <button
+            v-if="pwaStore.pushPermission !== 'denied'"
+            type="button"
+            :disabled="pwaStore.pushBusy"
+            @click="togglePushFromUi"
+            class="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-60"
+            :class="pwaStore.pushEnabled
+              ? 'bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+              : 'fk-btn-blue'"
+          >
+            {{ pwaStore.pushBusy ? 'Please wait...' : (pwaStore.pushEnabled ? 'Turn Off' : 'Enable') }}
+          </button>
+        </div>
+
         <div v-if="notificationsLoading" class="py-8 text-center text-xs text-slate-500 font-medium">
           Loading notifications...
         </div>
@@ -511,6 +561,8 @@ import {
   FileBarChart2,
   LogOut,
   Bell,
+  BellRing,
+  BellOff,
   X,
   Smartphone,
   ChevronRight,
@@ -571,6 +623,14 @@ const handleLogout = async () => {
 const triggerInstallFromSheet = async () => {
   showMoreSheet.value = false;
   await pwaStore.promptInstall();
+};
+
+const togglePushFromUi = async () => {
+  if (pwaStore.pushEnabled) {
+    await pwaStore.disablePushNotifications();
+  } else {
+    await pwaStore.enablePushNotifications();
+  }
 };
 
 const fetchNotifications = async (showSpinner = false) => {

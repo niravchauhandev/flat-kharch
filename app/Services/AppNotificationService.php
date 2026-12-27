@@ -6,11 +6,14 @@ use App\Models\AppNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class AppNotificationService
 {
     public const TIMEZONE = 'Asia/Kolkata';
+
+    public function __construct(protected FcmService $fcmService) {}
 
     public function getUserNotifications(int $userId, int $limit = 15): array
     {
@@ -32,7 +35,7 @@ class AppNotificationService
         ];
     }
 
-    public function createNotification(array $data, ?int $actorUserId = null): AppNotification
+    public function createNotification(array $data, ?int $actorUserId = null, bool $sendPush = true): AppNotification
     {
         $notificationType = (int) ($data['notification_type'] ?? AppNotification::TYPE_GENERAL);
         $userId = (int) $data['user_id'];
@@ -67,22 +70,28 @@ class AppNotificationService
                 'updated_by' => $actorUserId,
             ]);
 
-            return $existing->fresh();
+            $saved = $existing->fresh();
+        } else {
+            $saved = AppNotification::create([
+                'user_id'           => $userId,
+                'notification_type' => $notificationType,
+                'title'             => $data['title'],
+                'message'           => $data['message'],
+                'action_url'        => $data['action_url'] ?? null,
+                'reference_date'    => $referenceDate,
+                'reference_id'      => $referenceId,
+                'read_status'       => AppNotification::READ_STATUS_UNREAD,
+                'status'            => AppNotification::STATUS_ACTIVE,
+                'added_by'          => $actorUserId,
+                'updated_by'        => $actorUserId,
+            ]);
         }
 
-        return AppNotification::create([
-            'user_id'           => $userId,
-            'notification_type' => $notificationType,
-            'title'             => $data['title'],
-            'message'           => $data['message'],
-            'action_url'        => $data['action_url'] ?? null,
-            'reference_date'    => $referenceDate,
-            'reference_id'      => $referenceId,
-            'read_status'       => AppNotification::READ_STATUS_UNREAD,
-            'status'            => AppNotification::STATUS_ACTIVE,
-            'added_by'          => $actorUserId,
-            'updated_by'        => $actorUserId,
-        ]);
+        if ($sendPush) {
+            $this->dispatchPushSafely([$userId], $data);
+        }
+
+        return $saved;
     }
 
     public function notifyUsers(Collection|array $userIds, array $payload, ?int $actorUserId = null): int
@@ -95,16 +104,51 @@ class AppNotificationService
             foreach ($uniqueIds as $userId) {
                 $this->createNotification(
                     array_merge($payload, ['user_id' => (int) $userId]),
-                    $actorUserId
+                    $actorUserId,
+                    false
                 );
                 $sentCount++;
             }
 
             DB::commit();
-            return $sentCount;
         } catch (Throwable $exception) {
             DB::rollBack();
             throw $exception;
+        }
+
+        if ($uniqueIds->isNotEmpty()) {
+            $this->dispatchPushSafely($uniqueIds, $payload);
+        }
+
+        return $sentCount;
+    }
+
+    protected function dispatchPushSafely(Collection|array $userIds, array $payload): void
+    {
+        try {
+            $title = trim((string) ($payload['title'] ?? 'Flat Kharch'));
+            $body = trim((string) ($payload['message'] ?? ''));
+            $actionUrl = isset($payload['action_url']) && trim((string) $payload['action_url']) !== ''
+                ? trim((string) $payload['action_url'])
+                : '/dashboard';
+            $notificationType = (int) ($payload['notification_type'] ?? AppNotification::TYPE_GENERAL);
+            $referenceId = isset($payload['reference_id']) ? (int) $payload['reference_id'] : null;
+
+            $this->fcmService->sendToUsers(
+                $userIds,
+                $title,
+                $body,
+                [
+                    'type'         => (string) $notificationType,
+                    'reference_id' => $referenceId !== null ? (string) $referenceId : '',
+                    'tag'          => 'flat-kharch-' . $notificationType . ($referenceId ? '-' . $referenceId : ''),
+                ],
+                $actionUrl
+            );
+        } catch (Throwable $exception) {
+            Log::warning('Failed to dispatch FCM push notification.', [
+                'error' => $exception->getMessage(),
+            ]);
         }
     }
 
