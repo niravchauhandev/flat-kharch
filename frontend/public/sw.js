@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const SHELL_CACHE = `flat-kharch-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `flat-kharch-runtime-${CACHE_VERSION}`;
 const MAX_RUNTIME_ENTRIES = 60;
@@ -63,6 +63,90 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      payload = { notification: { title: 'Flat Kharch', body: event.data.text() } };
+    }
+  }
+
+  const notificationPayload = payload.notification || {};
+  const data = payload.data || {};
+  const title = notificationPayload.title || data.title || 'Flat Kharch';
+  const body = notificationPayload.body || data.body || 'You have a new update in Flat Kharch.';
+  const actionUrl = data.action_url || payload.fcmOptions?.link || '/dashboard';
+  const tag = notificationPayload.tag || data.tag || `flat-kharch-${data.type || 'general'}`;
+  const icon = notificationPayload.icon || '/pwa-icons/icon-192x192.png';
+  const badge = notificationPayload.badge || '/pwa-icons/icon-192x192.png';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      const hasFocusedClient = windowClients.some((client) => client.focused && client.visibilityState === 'visible');
+
+      // Notify open tabs so the in-app bell badge updates immediately
+      windowClients.forEach((client) => {
+        client.postMessage({
+          type: 'FLAT_KHARCH_PUSH',
+          payload: {
+            title,
+            body,
+            action_url: actionUrl,
+            tag,
+            data,
+            in_foreground: hasFocusedClient,
+          },
+        });
+      });
+
+      // Avoid duplicate OS banner if user is actively looking at the app
+      if (hasFocusedClient) {
+        return null;
+      }
+
+      return self.registration.showNotification(title, {
+        body,
+        icon,
+        badge,
+        tag,
+        renotify: true,
+        silent: false,
+        vibrate: [200, 100, 200],
+        data: {
+          action_url: actionUrl,
+        },
+      });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const rawTarget = event.notification?.data?.action_url || '/dashboard';
+  const targetUrl = new URL(rawTarget, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).catch(() => {});
+          }
+          return null;
+        }
+      }
+
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return null;
+    })
+  );
 });
 
 self.addEventListener('fetch', (event) => {

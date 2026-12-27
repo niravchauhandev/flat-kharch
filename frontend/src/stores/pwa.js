@@ -10,6 +10,20 @@ import {
     removeOfflineExpense,
     buildExpenseFormDataFromQueued,
 } from '@/utils/offlineExpenseQueue';
+import {
+    isFirebaseWebConfigured,
+    isPushBrowserSupported,
+    isIosNeedsHomeScreen,
+    detectDeviceType,
+    detectDeviceName,
+    getSavedFcmToken,
+    setSavedFcmToken,
+    isPushMutedByUser,
+    setPushMutedByUser,
+    obtainFcmToken,
+    revokeLocalFcmToken,
+    playNotificationChime,
+} from '@/utils/pushNotifications';
 
 const detectStandalone = () => {
     if (typeof window === 'undefined') return false;
@@ -36,11 +50,19 @@ export const usePwaStore = defineStore('pwa', () => {
     const updateAvailable = ref(false);
     const pendingExpensesCount = ref(0);
     const isSyncing = ref(false);
+    const pushSupported = ref(false);
+    const pushConfigured = ref(isFirebaseWebConfigured());
+    const pushPermission = ref(typeof Notification !== 'undefined' ? Notification.permission : 'default');
+    const pushEnabled = ref(false);
+    const pushBusy = ref(false);
+    const pushIosNeedsInstall = ref(isIosNeedsHomeScreen());
 
     let initialized = false;
     let swRegistration = null;
     let waitingWorker = null;
     let refreshingForUpdate = false;
+    let lastForegroundPushKey = '';
+    let lastForegroundPushAt = 0;
 
     const canInstall = computed(() => {
         if (isStandalone.value) return false;
@@ -228,6 +250,155 @@ export const usePwaStore = defineStore('pwa', () => {
         updateAvailable.value = false;
     };
 
+    const refreshPushState = async () => {
+        pushConfigured.value = isFirebaseWebConfigured();
+        pushIosNeedsInstall.value = isIosNeedsHomeScreen();
+        pushPermission.value = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+        pushSupported.value = await isPushBrowserSupported();
+        const savedToken = getSavedFcmToken();
+        pushEnabled.value = Boolean(
+            pushSupported.value &&
+            pushPermission.value === 'granted' &&
+            savedToken &&
+            !isPushMutedByUser()
+        );
+    };
+
+    const syncPushTokenWithServer = async (token) => {
+        const authStore = useAuthStore();
+        if (!authStore.token || !token || !navigator.onLine) return false;
+
+        const response = await apiClient.post('/notifications/fcm-token', {
+            token,
+            device_type: detectDeviceType(),
+            device_name: detectDeviceName(),
+        });
+
+        return response.data?.status === 'success';
+    };
+
+    const enablePushNotifications = async () => {
+        const authStore = useAuthStore();
+        const toast = useToastStore();
+
+        if (!authStore.token) {
+            toast.error('Please login first to enable push notifications.');
+            return { success: false };
+        }
+        if (isIosNeedsHomeScreen()) {
+            showIosInstallGuide.value = true;
+            toast.info('On iPhone/iPad, tap Add to Home Screen first, then enable alerts inside the app.');
+            return { success: false };
+        }
+        if (!isFirebaseWebConfigured()) {
+            toast.warning('Push notifications are not configured on this build yet.');
+            return { success: false };
+        }
+        if (!(await isPushBrowserSupported())) {
+            toast.warning('This browser does not support push notifications.');
+            return { success: false };
+        }
+        if (!navigator.onLine) {
+            toast.warning('Connect to the internet to enable push notifications.');
+            return { success: false };
+        }
+
+        pushBusy.value = true;
+        try {
+            const permission = await Notification.requestPermission();
+            pushPermission.value = permission;
+
+            if (permission !== 'granted') {
+                pushEnabled.value = false;
+                toast.warning('Notification permission denied. You can enable it anytime from browser settings.');
+                return { success: false };
+            }
+
+            setPushMutedByUser(false);
+            const token = await obtainFcmToken(swRegistration);
+            await syncPushTokenWithServer(token);
+            pushEnabled.value = true;
+            playNotificationChime();
+            toast.success('Push alerts enabled! You will now get real-time alerts with sound.');
+            return { success: true };
+        } catch (error) {
+            pushEnabled.value = false;
+            toast.error(error?.response?.data?.message || error?.message || 'Unable to enable push notifications.');
+            return { success: false };
+        } finally {
+            pushBusy.value = false;
+        }
+    };
+
+    const syncPushTokenIfGranted = async () => {
+        const authStore = useAuthStore();
+        if (!authStore.token || !navigator.onLine) return;
+        if (!isFirebaseWebConfigured() || isPushMutedByUser()) return;
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+            await refreshPushState();
+            return;
+        }
+        if (!(await isPushBrowserSupported())) return;
+
+        try {
+            const token = await obtainFcmToken(swRegistration);
+            await syncPushTokenWithServer(token);
+            pushEnabled.value = true;
+            pushPermission.value = 'granted';
+        } catch {
+            // Silent background sync failure should not interrupt app startup
+        }
+    };
+
+    const disablePushNotifications = async (options = {}) => {
+        const { silent = false, keepMutedFlag = true } = options;
+        const authStore = useAuthStore();
+        const toast = useToastStore();
+        const savedToken = getSavedFcmToken();
+
+        pushBusy.value = true;
+        try {
+            if (keepMutedFlag) {
+                setPushMutedByUser(true);
+            }
+            if (savedToken && authStore.token && navigator.onLine) {
+                await apiClient.post('/notifications/fcm-token/remove', {
+                    token: savedToken,
+                }).catch(() => {});
+            }
+            await revokeLocalFcmToken();
+            setSavedFcmToken('');
+            pushEnabled.value = false;
+
+            if (!silent) {
+                toast.info('Push alerts turned off on this device.');
+            }
+        } finally {
+            pushBusy.value = false;
+        }
+    };
+
+    const handleServiceWorkerMessage = (event) => {
+        if (!event.data || event.data.type !== 'FLAT_KHARCH_PUSH') return;
+        const payload = event.data.payload || {};
+        const key = `${payload.tag || ''}:${payload.title || ''}:${payload.body || ''}`;
+        const now = Date.now();
+        if (key === lastForegroundPushKey && now - lastForegroundPushAt < 2500) {
+            return;
+        }
+        lastForegroundPushKey = key;
+        lastForegroundPushAt = now;
+
+        window.dispatchEvent(new CustomEvent('flat-kharch:notifications-updated'));
+
+        if (payload.in_foreground) {
+            const toast = useToastStore();
+            playNotificationChime();
+            const message = payload.body ? `${payload.title}: ${payload.body}` : (payload.title || 'New update');
+            toast.info(message);
+        }
+    };
+
     const init = () => {
         if (initialized || typeof window === 'undefined') return;
         initialized = true;
@@ -238,14 +409,22 @@ export const usePwaStore = defineStore('pwa', () => {
         window.addEventListener('appinstalled', handleAppInstalled);
         window.addEventListener('flat-kharch:offline-queue-updated', refreshPendingCount);
 
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+        }
+
         const mediaQuery = window.matchMedia?.('(display-mode: standalone)');
         if (mediaQuery?.addEventListener) {
             mediaQuery.addEventListener('change', (event) => {
                 isStandalone.value = event.matches || window.navigator.standalone === true;
+                pushIosNeedsInstall.value = isIosNeedsHomeScreen();
             });
         }
 
-        registerServiceWorker();
+        registerServiceWorker().then(async () => {
+            await refreshPushState();
+            await syncPushTokenIfGranted();
+        });
         refreshPendingCount().then(() => {
             if (isOnline.value && pendingExpensesCount.value > 0) {
                 syncPendingExpenses(true);
@@ -263,6 +442,12 @@ export const usePwaStore = defineStore('pwa', () => {
         updateAvailable,
         pendingExpensesCount,
         isSyncing,
+        pushSupported,
+        pushConfigured,
+        pushPermission,
+        pushEnabled,
+        pushBusy,
+        pushIosNeedsInstall,
         init,
         promptInstall,
         closeIosInstallGuide,
@@ -270,5 +455,9 @@ export const usePwaStore = defineStore('pwa', () => {
         dismissUpdate,
         refreshPendingCount,
         syncPendingExpenses,
+        refreshPushState,
+        enablePushNotifications,
+        syncPushTokenIfGranted,
+        disablePushNotifications,
     };
 });

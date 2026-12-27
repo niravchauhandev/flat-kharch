@@ -94,6 +94,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/', [NotificationController::class, 'index']);
         Route::post('{id}/read', [NotificationController::class, 'markRead']);
         Route::post('read-all', [NotificationController::class, 'markAllRead']);
+        Route::post('fcm-token', [NotificationController::class, 'saveFcmToken']);
+        Route::post('fcm-token/remove', [NotificationController::class, 'removeFcmToken']);
     });
 
     Route::prefix('chores')->group(function () {

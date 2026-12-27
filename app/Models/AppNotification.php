@@ -20,6 +20,7 @@ class AppNotification extends Model
     public const TYPE_LEAVE_UPDATE = 8;
     public const TYPE_GROCERY_LOW_STOCK = 9;
     public const TYPE_ROOM_RULE = 10;
+    public const TYPE_EXPENSE_ADDED = 11;
 
     public const READ_STATUS_UNREAD = 1;
     public const READ_STATUS_READ = 2;
@@ -88,6 +89,7 @@ class AppNotification extends Model
             self::TYPE_LEAVE_UPDATE         => 'Away / Leave',
             self::TYPE_GROCERY_LOW_STOCK    => 'Low Stock',
             self::TYPE_ROOM_RULE            => 'Room Rule',
+            self::TYPE_EXPENSE_ADDED        => 'Expense Added',
             default                         => '-',
         };
     }

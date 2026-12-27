@@ -124,5 +124,6 @@ return [
     ],
 
     'cron_secret' => env('CRON_SECRET', ''),
+    'frontend_url' => env('FRONTEND_URL', 'https://flat-kharch.vercel.app'),
 
 ];

@@ -4,6 +4,8 @@ import {
     clearOfflineExpensesForUser,
     clearExpenseMetaCache,
 } from '@/utils/offlineExpenseQueue';
+import { getSavedFcmToken, revokeLocalFcmToken } from '@/utils/pushNotifications';
+import { usePwaStore } from '@/stores/pwa';
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -36,6 +38,9 @@ export const useAuthStore = defineStore('auth', {
 
                     localStorage.setItem('flat_kharch_token', this.token);
                     localStorage.setItem('flat_kharch_user', JSON.stringify(this.user));
+
+                    const pwaStore = usePwaStore();
+                    pwaStore.syncPushTokenIfGranted().catch(() => {});
 
                     return { success: true };
                 } else {
@@ -70,11 +75,20 @@ export const useAuthStore = defineStore('auth', {
             const currentUserId = this.user?.id;
             try {
                 if (this.token) {
+                    const savedFcmToken = getSavedFcmToken();
+                    if (savedFcmToken && navigator.onLine) {
+                        await apiClient.post('/notifications/fcm-token/remove', {
+                            token: savedFcmToken,
+                        }).catch(() => {});
+                    }
                     await apiClient.post('/auth/logout');
                 }
             } catch (err) {
                 err = null;
             } finally {
+                await revokeLocalFcmToken().catch(() => {});
+                const pwaStore = usePwaStore();
+                pwaStore.pushEnabled = false;
                 if (currentUserId) {
                     await clearOfflineExpensesForUser(currentUserId).catch(() => {});
                     clearExpenseMetaCache(currentUserId);

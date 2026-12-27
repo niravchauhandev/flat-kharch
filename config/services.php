@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'firebase' => [
+        'enabled'            => filter_var(env('FCM_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'project_id'         => env('FIREBASE_PROJECT_ID'),
+        'client_email'       => env('FIREBASE_CLIENT_EMAIL'),
+        'private_key'        => env('FIREBASE_PRIVATE_KEY'),
+        'credentials_json'   => env('FIREBASE_CREDENTIALS_JSON'),
+        'credentials_base64' => env('FIREBASE_CREDENTIALS_BASE64'),
+        'timeout'            => (int) env('FCM_API_TIMEOUT', 15),
+    ],
+
 ];
